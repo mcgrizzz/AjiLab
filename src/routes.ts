@@ -1,4 +1,5 @@
 import * as Diff from "diff";
+import { DRINK_METHODS, DRINK_GLASSES, DRINK_ICES } from "./cocktail/drink.ts";
 import { spawn } from "child_process";
 import fs from "fs";
 import os from "os";
@@ -171,6 +172,14 @@ function installBranchRoutes(prefix: string, includeRecipeCrud = false) {
       const body = await c.req.json().catch(() => ({}));
       return c.json(parseCooklang(String(body.cooklang_text || "")));
     });
+
+    // The methods, glasses and ice the cocktail maths knows, offered by the
+    // Editor's drink fields (your own words are allowed too).
+    api.get("/cocktail/vocabulary", (c) => c.json({
+      methods: DRINK_METHODS.map((m) => m.label),
+      glasses: DRINK_GLASSES.map((g) => g.label),
+      ices: DRINK_ICES.map((i) => i.label),
+    }));
 
     api.get("/recipes/:slug", async (c) => {
       const recipe = await getRecipeBySlug(c.req.param("slug"), MAIN_BRANCH);

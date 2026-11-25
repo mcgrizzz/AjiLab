@@ -54,6 +54,16 @@ const ImportPrompt = (() => {
       rule: 'Only facts about the whole recipe worth keeping, like yield or storage, one short line each, as a block (notes: |-). Leave it out if there are none.' },
     { code: 'metric.hydration: water.g / flour.g * 100 | %', key: 'metric.hydration', help: true,
       rule: 'A computed figure, shown on the sheet. See Metrics below.' },
+    { code: 'type: cocktail', key: 'type', help: true,
+      rule: 'Only for a drink. AjiLab then shows its spec and works out its volume, ABV, sugar and acid. See Cocktails below.' },
+    { code: 'method: shaken', key: 'method',
+      rule: 'A drink’s method: shaken, stirred, built, blended, swizzled or thrown.' },
+    { code: 'glass: coupe', key: 'glass',
+      rule: 'A drink’s glass: coupe, Nick & Nora, martini, flute, rocks, double rocks, highball, Collins, fizz, wine, julep cup, copper mug, tiki mug, hurricane or snifter.' },
+    { code: 'ice: none', key: 'ice',
+      rule: 'What’s in the glass: none (served up), cubes, large cube, spear, crushed, pebble or cracked.' },
+    { code: 'garnish: lemon twist', key: 'garnish',
+      rule: 'A drink’s garnish, in a few words.' },
   ];
 
   // AjiLab syntax the prompt deliberately doesn't teach, and why.
@@ -135,6 +145,30 @@ const ImportPrompt = (() => {
       'If an amount is a range because the author lets you choose (“365-380 g water”), keep the range; the figure shows as a range too (73-76%).',
     ],
   };
+
+  // Drinks: what changes when the recipe is a cocktail.
+  const COCKTAILS = [
+    'Add type: cocktail, and method, glass, ice and garnish when the source says. Leave out servings: a spec is one drink.',
+    'Keep the source’s units: oz or ml (cl is fine). Small amounts: dash, barspoon, drop. A rinse is @absinthe{1%rinse}; a top-up with no amount is @soda water{top}.',
+    'Name each ingredient by what it is: rye, gin, sweet vermouth, lemon juice, simple syrup, rich syrup (2:1), Angostura bitters. A brand goes in parentheses: @rye{2%oz}(Rittenhouse). AjiLab works out ABV, sugar and acid from the name.',
+    'Write it in pour order, in one or two steps; leave out bar technique a bartender knows (“shake hard”, “double strain” only if the source insists).',
+  ];
+
+  const COCKTAIL_EXAMPLE = `---
+title: Whiskey Sour
+icon: 🥃
+type: cocktail
+method: shaken
+glass: coupe
+ice: none
+garnish: Angostura on the foam
+source: https://example.com/whiskey-sour
+---
+
+Dry shake @rye{2%oz}(Rittenhouse), @lemon juice{3/4%oz}, @simple syrup{3/4%oz} and @egg white{1}.
+
+Shake with ice and strain into a #coupe{}. Dot with @Angostura bitters{3%drops}.
+`;
 
   // Limits the sample recipe keeps to (checked by the test), so it shows the
   // brevity it asks for.
@@ -276,6 +310,13 @@ ${EXAMPLE}\`\`\`
 
 \`\`\`cooklang
 ${METRIC_EXAMPLE}\`\`\`
+
+## Cocktails
+
+${list(COCKTAILS)}
+
+\`\`\`cooklang
+${COCKTAIL_EXAMPLE}\`\`\`
 ${recipe}`;
   }
 
@@ -303,5 +344,5 @@ ${recipe}`;
     };
   }
 
-  return { SYNTAX, METADATA, NOT_FOR_IMPORT, PURPOSE, PRINCIPLES, BEFORE_AFTER, HOUSE_STYLE, WRITTEN, METRICS, EXAMPLE, METRIC_EXAMPLE, EXAMPLE_LIMITS, readSource, build, fromReply, summarize };
+  return { SYNTAX, METADATA, NOT_FOR_IMPORT, PURPOSE, PRINCIPLES, BEFORE_AFTER, HOUSE_STYLE, WRITTEN, METRICS, COCKTAILS, EXAMPLE, METRIC_EXAMPLE, COCKTAIL_EXAMPLE, EXAMPLE_LIMITS, readSource, build, fromReply, summarize };
 })();

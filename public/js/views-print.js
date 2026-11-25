@@ -17,7 +17,7 @@ const PrintView = {
     if (!sheet || !document.body.classList.contains('print-route')) return;
     // How the amounts were shown, so the cook screen can show the same.
     const round = Units.temperatureRounding();
-    const display = { temp: RecipeView.temperatureUnit || 'F', units: { ...RecipeView.unitView(sheet.slug).overrides }, ...(round === 'tenth' ? {} : { round }) };
+    const display = { temp: RecipeView.temperatureUnit || 'F', units: { ...RecipeView.unitView(sheet.slug).overrides }, ...(round === 'tenth' ? {} : { round }), ...(sheet.drink ? { drink: sheet.drink } : {}) };
     API.post(`/recipes/${sheet.slug}/branches/${encodeURIComponent(sheet.branch)}/prints`, {
       version: sheet.version_string, scale: sheet.scale, display,
     }).catch(() => {});
@@ -112,7 +112,9 @@ const PrintView = {
       const notes = normalizeNotes(parsed?.metadata?.notes || parsed?.metadata?.Notes || version?.notes || '');
       const servings = parsed?.metadata?.servings || parsed?.metadata?.Servings || parsed?.metadata?.yield || '';
       const isDraft = !!version?.is_draft;
-      this.sheet = isDraft || !version?.version_string ? null : { slug, branch, version_string: version.version_string, scale };
+      // A cocktail's jigger amounts in the reader's oz or ml.
+      const unitView = { overrides: RecipeView.unitView(slug).overrides, ...(parsed.drink ? { drink: Units.drinkUnit() } : {}) };
+      this.sheet = isDraft || !version?.version_string ? null : { slug, branch, version_string: version.version_string, scale, drink: parsed.drink ? Units.drinkUnit() : null };
       // The stamp, "v1.0 · Test 4 — more water · 2× · printed Nov 2, 2026",
       // ties the paper to the version or test it was cooked from.
       const label = version?.label || version?.version_string || '';
@@ -153,11 +155,12 @@ const PrintView = {
           <h1 class="print-title">${escHtml(recipe.title)}</h1>
           <div class="print-meta">${meta.map((m) => `<span>${escHtml(m)}</span>`).join('<span aria-hidden="true">·</span>')}</div>
           ${servings ? `<div class="print-servings">Serves ${escHtml(servings)}</div>` : ''}
+          ${Drinks.specLineHtml(parsed.drink)}
           ${CL.renderMetrics(parsed.metrics)}
-          ${parsed.ingredients?.length ? `<div class="section-head">Ingredients</div>${CL.renderIngredientSummary(parsed.ingredient_summary, scale, { mode: ingredientSummaryMode, units: RecipeView.unitView(slug), temperatureUnit: RecipeView.temperatureUnit })}` : ''}
+          ${parsed.ingredients?.length ? `<div class="section-head">Ingredients</div>${CL.renderIngredientSummary(parsed.ingredient_summary, scale, { mode: ingredientSummaryMode, units: unitView, temperatureUnit: RecipeView.temperatureUnit })}` : ''}
           ${parsed.steps?.length ? `<div class="section-head mt16">Steps</div>${CL.renderSteps(parsed.steps, scale, parsed.metadata, true, {
             temperatureUnit: RecipeView.temperatureUnit,
-            units: RecipeView.unitView(slug),
+            units: unitView,
           })}` : ''}
           ${notes ? `<div class="print-notes-block"><div class="section-head mt16 print-notes-title">Notes</div><div class="notes-box print-notes">${formatMultilineText(notes)}</div></div>` : ''}
           ${footer ? `<div class="print-footer">${escHtml(footer)}</div>` : ''}

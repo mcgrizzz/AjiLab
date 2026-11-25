@@ -502,6 +502,8 @@ export function normalizeDisplay(raw: unknown): SheetDisplay {
   if (temp === "F" || temp === "C") out.temp = temp;
   const round = (raw as any)?.round;
   if (round === "whole" || round === "five") out.round = round;
+  const drink = (raw as any)?.drink;
+  if (drink === "oz" || drink === "ml") out.drink = drink;
   const units = (raw as any)?.units;
   if (units && typeof units === "object" && !Array.isArray(units)) {
     const clean: Record<string, string> = {};

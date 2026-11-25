@@ -24,6 +24,7 @@ import type {
   QuantityRange,
 } from "../cooklang.ts";
 import { extractComputedMetrics } from "./metrics.ts";
+import { drinkSpec, drinkMetrics } from "../cocktail/drink.ts";
 import { extractTemperatures, splitTextWithTemperatures, restoreTemperaturePlaceholders, noteValueParts } from "./temperature.ts";
 import {
   splitTextIntoParsedSteps,
@@ -616,6 +617,15 @@ export function parseCooklang(text: string): ParsedRecipe {
 
     restoreTemperaturePlaceholders(metadata, temperatureExtractions);
     const metrics = extractComputedMetrics(metadata, ingredientSummary);
+    const drink = drinkSpec(metadata, ingredientSummary.flat, steps);
+    if (drink) {
+      metrics.push(...drinkMetrics(drink, metrics));
+      // A drink's list is in pour order, not by amount.
+      const order = new Map(drink.ingredients.map((ing, i) => [ing.name, i]));
+      const poured = (list: ParsedIngredient[]) => [...list].sort((x, y) => (order.get(x.name) ?? 0) - (order.get(y.name) ?? 0));
+      ingredientSummary.flat = poured(ingredientSummary.flat);
+      for (const section of ingredientSummary.sections) section.ingredients = poured(section.ingredients);
+    }
 
     return restoreTemperaturePlaceholders({
       ingredients,
@@ -625,6 +635,7 @@ export function parseCooklang(text: string): ParsedRecipe {
       metrics,
       steps,
       editable_tokens: editableTokens,
+      ...(drink ? { drink } : {}),
     }, temperatureExtractions);
   } catch (e: any) {
     return {

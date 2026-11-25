@@ -218,6 +218,11 @@ function openNewRecipe() {
       <label class="field-label" for="new-recipe-title">Recipe name</label>
       <input id="new-recipe-title" class="field-input" placeholder="e.g. Sourdough Bagels" autofocus />
     </div>
+    <fieldset class="new-recipe-kind">
+      <legend class="field-label">It's</legend>
+      <label><input type="radio" name="new-recipe-kind" value="recipe" checked /> A recipe</label>
+      <label><input type="radio" name="new-recipe-kind" value="cocktail" /> A cocktail</label>
+    </fieldset>
     <button type="button" class="link-btn import-switch" onclick="openImportRecipe()">Import one from a link or text…</button>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -376,8 +381,13 @@ async function createImportedRecipe() {
 async function createRecipe() {
   const title = document.getElementById('new-recipe-title')?.value.trim();
   if (!title) return;
+  const cocktail = document.querySelector('input[name="new-recipe-kind"]:checked')?.value === 'cocktail';
   try {
     const r = await API.post('/recipes', { title });
+    // A cocktail starts with its spec lines, for the Editor's drink fields.
+    if (cocktail) {
+      await API.put(`/recipes/${r.slug}/draft`, { cooklang_text: '---\ntype: cocktail\nmethod: \nglass: \nice: \ngarnish: \n---\n\n' }).catch(() => {});
+    }
     closeModal();
     await Router.go(`/recipe/${r.slug}?tab=editor`);
   } catch (e) {

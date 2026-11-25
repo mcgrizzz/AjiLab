@@ -237,14 +237,70 @@ const Units = (() => {
     return target;
   }
 
-  // How to show `quantity unit` at `scale` given `view` ({ overrides:
-  // { ingredientName: unitKey } }). Returns null when the original rendering
-  // should be used unchanged.
-  function present(quantity, unit, scale = 1, view = null, name = '') {
+  // ── Drinks ──
+  // In a cocktail (`view.drink` set), ounces are fluid ounces, and jigger
+  // measures (oz, ml, cl, L) show in the reader's unit, kept on this device:
+  // oz to the nearest eighth, ml to the nearest 2.5 when converted (¾ oz →
+  // 22.5 ml). Spoons, dashes and the like stay as written.
+  const DRINK_UNITS = ['oz', 'ml'];
+  const JIGGER = new Set(['fl oz', 'ml', 'cl', 'l']);
+  function drinkUnit() {
+    const u = readPref('ajilab:drink-unit', 'oz');
+    return DRINK_UNITS.includes(u) ? u : 'oz';
+  }
+  function setDrinkUnit(u) {
+    if (DRINK_UNITS.includes(u)) writePref('ajilab:drink-unit', u);
+  }
+  // The unit's definition, reading oz in a drink as fl oz.
+  function defIn(unit, view) {
     const def = lookup(unit);
+    return def && view?.drink && def.key === 'oz' ? { ...UNITS['fl oz'], key: 'fl oz' } : def;
+  }
+  // "2 oz", "22.5 ml": an amount in ml shown in the drink unit. An estimate
+  // (a finished volume) rounds to ¼ oz or 5 ml, a glass's size to ½ oz or
+  // 10 ml: anything finer would claim more than it knows.
+  function drinkAmount(ml, unit = drinkUnit(), precision = 'measure') {
+    if (!Number.isFinite(ml)) return '';
+    const step = { estimate: [0.25, 5], glass: [0.5, 10] }[precision];
+    if (unit === 'ml') return `${step ? Math.round(ml / step[1]) * step[1] : drinkNumber(ml, 'ml', true)} ml`;
+    const oz = ml / UNITS['fl oz'].factor;
+    return `${step ? fractionText(Math.max(step[0], Math.round(oz / step[0]) * step[0])) : drinkNumber(oz, 'fl oz', true)} oz`;
+  }
+  function drinkNumber(value, unitKey, converted) {
+    if (unitKey === 'fl oz') {
+      if (value >= 10) return String(Math.round(value));
+      const rounded = roundToSet(value, EIGHTHS);
+      return rounded > 0 ? fractionText(rounded) : trimZeros(value.toFixed(2));
+    }
+    if (unitKey === 'ml' && converted) {
+      if (value >= 200) return String(Math.round(value / 5) * 5);
+      if (value >= 5) return trimZeros((Math.round(value / 2.5) * 2.5).toFixed(1));
+      return trimZeros(value.toFixed(1));
+    }
+    return formatNumber(value, unitKey);
+  }
+  function presentDrink(nums, def, unit, scale, view, name) {
+    const choice = view?.overrides?.[overrideKey(name)];
+    const fromChoice = choice && UNITS[choice]?.category === 'volume' ? choice : null;
+    const target = fromChoice || (JIGGER.has(def.key) ? (view.drink === 'ml' ? 'ml' : 'fl oz') : def.key);
+    const written = String(unit).trim();
+    if (target === def.key && scale === 1) return null;
+    const values = nums.map((n) => (n * scale * def.factor) / UNITS[target].factor);
+    const converted = target !== def.key;
+    const qty = values.map((v) => (target === 'fl oz' || target === 'ml' ? drinkNumber(v, target, converted) : formatNumber(v, target))).join('-');
+    const label = target === 'fl oz' ? (converted ? 'oz' : written) : (converted ? unitLabel(target, values[values.length - 1], qty.split('-').pop()) : written);
+    return { qty, unit: label, text: `${qty} ${label}`, unitKey: target, converted };
+  }
+
+  // How to show `quantity unit` at `scale` given `view` ({ overrides:
+  // { ingredientName: unitKey }, drink?: 'oz' | 'ml' }). Returns null when
+  // the original rendering should be used unchanged.
+  function present(quantity, unit, scale = 1, view = null, name = '') {
+    const def = defIn(unit, view);
     if (!def) return null;
     const nums = parseQuantity(quantity);
     if (!nums) return null;
+    if (view?.drink && def.category === 'volume') return presentDrink(nums, def, unit, scale, view, name);
     const target = displayUnit(def, view, name, Math.max(...nums) * scale * def.factor);
     if (target === def.key && scale === 1 && displayWritten(unit, def) === String(unit).trim()) return null;
     return formatIn(nums, def, unit, scale, target);
@@ -254,12 +310,13 @@ const Units = (() => {
   // sensibly (⅛ up to a cap, and not small enough to step down), plus the
   // recipe's own unit and the one currently shown.
   function alternatives(quantity, unit, scale = 1, view = null, name = '') {
-    const def = lookup(unit);
+    const def = defIn(unit, view);
     if (!def || !PICKER_UNITS[def.category]) return [];
     const nums = parseQuantity(quantity);
     if (!nums) return [];
     const base = Math.max(...nums) * scale * def.factor;
-    const current = displayUnit(def, view, name, base);
+    const drinkShown = view?.drink && !view?.overrides?.[overrideKey(name)] && JIGGER.has(def.key) ? (view.drink === 'ml' ? 'ml' : 'fl oz') : null;
+    const current = drinkShown || displayUnit(def, view, name, base);
     const keys = [...PICKER_UNITS[def.category]];
     if (!keys.includes(def.key)) keys.unshift(def.key);
     return keys
@@ -480,6 +537,7 @@ const Units = (() => {
   return { UNITS, key, lookup, unitLabel, parseAmount, parseQuantity, formatNumber,
     overrideKey, present, alternatives, scaleForTarget, temperatureKey,
     compareAmounts, sameAmount, percentChange, comparableUnits,
+    DRINK_UNITS, drinkUnit, setDrinkUnit, drinkAmount,
     TEMPERATURE_ROUNDINGS, temperatureRounding, setTemperatureRounding, preferredTemperature, setPreferredTemperature, roundTemperature };
 })();
 

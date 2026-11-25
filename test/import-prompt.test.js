@@ -104,7 +104,7 @@ test("the prompt teaches the writing principles, with real edits", () => {
 });
 
 test("the sample recipes follow the principles: no \"then\" or \"once\"", () => {
-  for (const recipe of [ImportPrompt.EXAMPLE, ImportPrompt.METRIC_EXAMPLE]) {
+  for (const recipe of [ImportPrompt.EXAMPLE, ImportPrompt.METRIC_EXAMPLE, ImportPrompt.COCKTAIL_EXAMPLE]) {
     const body = recipe.split(/\n---\n/)[1];
     assert.doesNotMatch(body, SEQUENCING);
   }
@@ -127,6 +127,19 @@ test("the metrics example computes, with the figures a baker would expect", () =
   for (const step of steps) assert.ok(words(step) <= ImportPrompt.EXAMPLE_LIMITS.wordsPerStep, `too long: ${step}`);
 });
 
+test("the cocktail example is a drink AjiLab can work out, every ingredient known", () => {
+  const parsed = parseCooklang(ImportPrompt.COCKTAIL_EXAMPLE);
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.drink?.method_key, "shaken");
+  assert.equal(parsed.drink?.glass_key, "coupe");
+  for (const ing of parsed.drink.ingredients) assert.ok(ing.profile, `${ing.name} isn't in the table`);
+  const abv = parsed.metrics.find((m) => m.name === "ABV");
+  assert.ok(abv.value > 12 && abv.value < 20, abv.display);
+  const prompt = ImportPrompt.build({});
+  for (const rule of ImportPrompt.COCKTAILS) assert.ok(prompt.includes(rule));
+  assert.ok(prompt.includes(ImportPrompt.COCKTAIL_EXAMPLE));
+});
+
 test("@& is why a repeated ingredient adds up in metrics", () => {
   const metric = (steps) => parseCooklang(`---\nmetric.w: water.g | g\n---\n\n${steps}\n`).metrics[0].value;
   assert.equal(metric("Mix @water{350%g}.\n\nAdd @&water{25%g}."), 375);
@@ -144,7 +157,7 @@ test("the prompt teaches metrics for more than bread, and how to write them", ()
 });
 
 test("every metadata key the prompt teaches is one the app reads", () => {
-  const known = ["title", "servings", "source", "icon", "notes"];
+  const known = ["title", "servings", "source", "icon", "notes", "type", "method", "glass", "ice", "garnish"];
   for (const item of ImportPrompt.METADATA) {
     assert.ok(known.includes(item.key) || item.key.startsWith("metric."), item.key);
     const parsed = parseCooklang(`---\n${item.code}\n---\n\nMix @water{70%g} and @flour{100%g}.\n`);

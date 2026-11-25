@@ -48,6 +48,7 @@ Object.assign(RecipeView, {
       </div>`;
     StickyFit.watch([body.querySelector('.recipe-sidebar'), body.querySelector('.overview-sidebar')]);
     this.renderImageManager();
+    this.loadDrinkBalance();
   },
 
   // "Testing: Test 4 · more water · 2 cooks · latest Nov 5: Better flavor".

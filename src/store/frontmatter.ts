@@ -12,6 +12,7 @@
 
 import { parseCooklang } from "../cooklang.ts";
 import { iconOrNull } from "./icons.ts";
+import { isCocktail } from "../cocktail/drink.ts";
 
 export function parseVersionMetadata(text: string) {
   const meta = parseCooklang(text).metadata || {};
@@ -26,6 +27,8 @@ export function parseVersionMetadata(text: string) {
     servings: frontmatterServings || meta.servings || meta.Servings || meta.yield || meta.Yield || null,
     // `icon: 🍞`: the recipe's icon when none is chosen in the app.
     icon: iconOrNull(extractFrontmatterField(text, ["icon", "Icon"]) ?? meta.icon),
+    // `type: cocktail`: a drink (src/cocktail/drink.ts).
+    cocktail: isCocktail(meta),
   };
 }
 

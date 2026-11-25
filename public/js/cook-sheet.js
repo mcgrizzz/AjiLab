@@ -228,8 +228,8 @@ const CookSheet = (() => {
       // Rounded as the paper rounded it (display.round, the reader's choice).
       return { quantity: nums.map((n) => Units.roundTemperature(convertTemp(n, from, display.temp), display.temp, display.round || 'tenth')).join('-'), units: display.temp };
     }
-    if (field.kind === 'ingredient' && display.units && Object.keys(display.units).length) {
-      const shown = Units.present(amount.quantity, amount.units, 1, { overrides: display.units }, field.name);
+    if (field.kind === 'ingredient' && ((display.units && Object.keys(display.units).length) || display.drink)) {
+      const shown = Units.present(amount.quantity, amount.units, 1, { overrides: display.units || {}, ...(display.drink ? { drink: display.drink } : {}) }, field.name);
       if (shown?.converted) return { quantity: shown.qty, units: shown.unit };
     }
     return amount;
@@ -276,6 +276,7 @@ const CookSheet = (() => {
   function displayNote(display) {
     const parts = [];
     if (display?.temp) parts.push(`°${display.temp}`);
+    if (display?.drink) parts.push(`amounts in ${display.drink}`);
     for (const [name, unit] of Object.entries(display?.units || {})) parts.push(`${name} in ${Units.UNITS[unit] ? Units.unitLabel(unit, 2) : unit}`);
     return parts.join(', ');
   }
@@ -471,7 +472,8 @@ const CookSheet = (() => {
     const baseBy = base ? shown(base.metrics) : new Map();
     const cookBy = cooks.map((cook) => shown(cook.metrics));
     const names = [...new Set([...sheetBy.keys(), ...baseBy.keys(), ...cookBy.flatMap((m) => [...m.keys()])])];
-    const text = (m) => (m && !m.error ? m.display : null);
+    // A drink's volume in the reader's oz or ml.
+    const text = (m) => (m && !m.error ? (globalThis.Drinks ? Drinks.metricDisplay(m) : m.display) : null);
     const ends = (m) => (m.range ? [m.range.min, m.range.max] : [m.value, m.value]);
     const allowed = (m, ref) => {
       if (!m || !ref || m.error || ref.error || !ref.range) return false;
@@ -490,7 +492,7 @@ const CookSheet = (() => {
           if (!m) return { kind: 'none', display: null };
           if (m.error) return { kind: 'error', display: null, error: m.error };
           const same = text(m) === text(ref) || allowed(m, ref);
-          return { kind: same ? 'same' : 'changed', display: m.display };
+          return { kind: same ? 'same' : 'changed', display: text(m) };
         }),
       };
     });

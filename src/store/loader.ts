@@ -230,6 +230,7 @@ export async function loadRecipeRecord(slug: string, branchSlug: string = MAIN_B
     icon: recipe.icon,
     // The working copy's `icon:`, else the current version's.
     default_icon: branch.draft?.icon || branch.current_version?.icon || null,
+    is_cocktail: (branch.draft ?? branch.current_version)?.cocktail ?? false,
     folder_ids: recipe.folder_ids,
     created_at: recipe.created_at.toISOString(),
     updated_at: recipe.updated_at.toISOString(),

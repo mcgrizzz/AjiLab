@@ -88,6 +88,7 @@ Object.assign(RecipeView, {
             <span class="editor-toolbar-spacer"></span>
             <span class="editor-toolbar-actions">${actions}</span>
           </div>
+          <div id="drink-fields" class="drink-fields" hidden></div>
           ${this.editorHelpHtml()}
         </div>
         <div class="editor-split">
@@ -388,6 +389,45 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
     </details>`;
   },
 
+  // ── A cocktail's spec fields ──
+  // Method, glass, ice and garnish, above the text: pick from what the maths
+  // knows or type your own. Each writes its line in the frontmatter.
+  async syncDrinkFields(drink) {
+    const box = document.getElementById('drink-fields');
+    if (!box) return;
+    if (!drink) { box.hidden = true; box.innerHTML = ''; return; }
+    const fields = [['method', 'Method', 'methods'], ['glass', 'Glass', 'glasses'], ['ice', 'Ice', 'ices'], ['garnish', 'Garnish', null]];
+    if (!box.innerHTML) {
+      let vocab = Drinks.vocabulary;
+      if (!vocab) {
+        try { vocab = Drinks.vocabulary = await API.get('/cocktail/vocabulary'); } catch { vocab = { methods: [], glasses: [], ices: [] }; }
+      }
+      if (document.getElementById('drink-fields') !== box) return;
+      box.innerHTML = `<span class="drink-fields-label">Drink</span>${fields.map(([key, label, list]) => `
+        <label class="drink-field">
+          <span class="drink-field-name">${label}</span>
+          <input class="field-input" data-drink-field="${key}" ${list ? `list="drink-${key}-list"` : ''} autocomplete="off" spellcheck="false"
+            onchange="RecipeView.setDrinkField('${key}', this.value)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
+          ${list ? `<datalist id="drink-${key}-list">${(vocab[list] || []).map((v) => `<option value="${escHtml(v)}"></option>`).join('')}</datalist>` : ''}
+        </label>`).join('')}`;
+    }
+    box.hidden = false;
+    for (const [key] of fields) {
+      const input = box.querySelector(`[data-drink-field="${key}"]`);
+      if (input && document.activeElement !== input) input.value = drink[key] || '';
+    }
+  },
+
+  setDrinkField(key, value) {
+    const textarea = document.getElementById('draft-text');
+    if (!textarea) return;
+    const next = setMetadataLine(textarea.value, key, value);
+    if (next === textarea.value) return;
+    textarea.value = next;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  },
+
   rememberEditorHelp(open) {
     try { window.localStorage.setItem('ajilab:editor-help', open ? 'open' : 'closed'); } catch {}
   },
@@ -637,6 +677,7 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
       }
       this.draftQuantityTokens = preview.editable_tokens || [];
       this.draftPreviewState = preview;
+      this.syncDrinkFields(preview.drink);
       this.ingredientSummaryMode = resolveIngredientSummaryMode(preview, this.ingredientSummaryMode);
       if (!this.draftQuantityTokens.some((token) => token.id === this.selectedDraftTokenId)) {
         this.selectedDraftTokenId = null;
@@ -654,6 +695,7 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
       const notes = normalizeNotes(meta.notes || meta.Notes || '');
       const servings = meta.servings || meta.Servings || meta.yield || '';
       let html = '';
+      html += Drinks.specLineHtml(preview.drink);
       html += CL.renderMetrics(preview.metrics);
       if (notes) html += `<div class="notes-box" style="margin-bottom:12px">${formatMultilineText(notes)}</div>`;
       if (servings) html += `<p class="text-muted" style="font-size:0.85rem;margin-bottom:12px">Serves ${escHtml(servings)}</p>`;

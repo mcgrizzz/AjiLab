@@ -115,6 +115,7 @@ export async function listRecipes(search?: string, folderId?: string) {
       thumbnail_image_id: recipe.thumbnail_image_id,
       icon: recipe.icon,
       default_icon: recipe.default_icon,
+      is_cocktail: recipe.is_cocktail,
       folder_ids: recipe.folder_ids,
       created_at: recipe.created_at,
       updated_at: recipe.updated_at,

@@ -643,3 +643,45 @@
   font-size: 0.78rem;
   color: var(--ink2);
 }
+
+/* A cocktail's spec fields (views-recipe-editor.js syncDrinkFields). */
+.drink-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 12px;
+  padding: 6px 16px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drink-fields[hidden] {
+  display: none;
+}
+
+.drink-fields-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink3);
+  font-weight: 600;
+  align-self: center;
+}
+
+.drink-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drink-field-name {
+  font-size: 0.75rem;
+  color: var(--ink2);
+}
+
+.drink-field .field-input {
+  width: 10.5em;
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: 0.88rem;
+}

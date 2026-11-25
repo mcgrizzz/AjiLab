@@ -1243,3 +1243,232 @@ button.ing-qty {
 .settings-folders { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .settings-folders .settings-folder-list { align-self: stretch; }
 .settings-folders-empty { margin: 0; font-size: 0.85rem; }
+
+/* ── Cocktails: the spec card (drinks.js) ── */
+.drink-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 16px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 8px 24px;
+}
+
+/* The chart beside the spec when there's room. */
+@media (min-width: 760px) {
+  .drink-card:has(.drink-chart) {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  }
+}
+
+.drink-card .section-head {
+  padding-top: 0;
+}
+
+.drink-card-main {
+  min-width: 0;
+}
+
+.drink-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 4px 0 12px;
+}
+
+.drink-fact dt,
+.drink-fact-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink3);
+  font-weight: 600;
+}
+
+.drink-fact dd {
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.drink-fact-hint {
+  color: var(--ink3);
+  font-size: 0.75rem;
+  cursor: help;
+}
+
+.drink-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+}
+
+.drink-ratio-part {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 9em;
+  text-align: center;
+}
+
+.drink-ratio-n {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.drink-ratio-colon {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--ink3);
+}
+
+.drink-ratio-name {
+  font-size: 0.75rem;
+  color: var(--ink3);
+}
+
+.drink-volume {
+  font-size: 0.9rem;
+  color: var(--ink2);
+  margin: 0 0 10px;
+}
+
+.drink-warn {
+  color: var(--gold-ink);
+  font-weight: 600;
+}
+
+.drink-empty {
+  font-size: 0.9rem;
+}
+
+.drink-chart {
+  margin: 0;
+  max-width: 420px;
+}
+
+.drink-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.drink-chart-title {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink3);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.drink-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.drink-chart-axis {
+  stroke: var(--border2);
+  stroke-width: 1;
+}
+
+.drink-chart-tick,
+.drink-chart-axis-label {
+  fill: var(--ink3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drink-dot-hit {
+  fill: transparent;
+}
+
+/* Other sheets are hollow grey rings, the one on screen a solid accent dot:
+   told apart by shape and size as well as colour. */
+.drink-dot-mark {
+  fill: var(--surface);
+  stroke: var(--ink3);
+  stroke-width: 2;
+}
+
+.drink-dot-current .drink-dot-mark {
+  fill: var(--accent);
+  stroke: var(--surface);
+}
+
+.drink-dot-label {
+  fill: var(--ink2);
+  font-size: 10.5px;
+}
+
+.drink-dot-current .drink-dot-label {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.drink-dot:hover .drink-dot-mark {
+  stroke-width: 3;
+}
+
+.drink-chart-note {
+  font-size: 0.8rem;
+  color: var(--ink3);
+  margin: 2px 0 0;
+}
+
+.drink-sources summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--ink2);
+}
+
+.drink-sources-table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 8px 0;
+}
+
+.drink-sources-table th,
+.drink-sources-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 3px 12px 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.drink-sources-table th {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.drink-sources-table td {
+  color: var(--ink2);
+}
+
+.drink-sources-note {
+  font-size: 0.8rem;
+  color: var(--ink3);
+  margin: 0;
+}
+
+.drink-unit-control {
+  margin-top: 6px;
+}
+
+.drink-spec-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.9rem;
+  color: var(--ink2);
+  margin: 4px 0 8px;
+}

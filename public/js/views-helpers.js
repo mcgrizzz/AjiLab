@@ -223,6 +223,33 @@ function findPreviewTarget(box, spot) {
   return last;
 }
 
+// Set (or, with an empty value, remove) a `key: value` line in the recipe's
+// metadata: the `---` frontmatter, or `>> key:` lines; a recipe with neither
+// gets a frontmatter block.
+function setMetadataLine(text, key, rawValue) {
+  const value = String(rawValue ?? '').trim();
+  const shown = /[:#]|^[\s'"&*!|>%@`{[]/.test(value) ? JSON.stringify(value) : value;
+  const source = String(text || '');
+  const keyRe = new RegExp(`^(${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*:.*$`, 'mi');
+  const fm = source.match(/^(\s*---\r?\n)([\s\S]*?)(\r?\n?---[ \t]*(?:\r?\n|$))/);
+  if (fm) {
+    let body = fm[2];
+    if (keyRe.test(body)) {
+      body = value ? body.replace(keyRe, `${key}: ${shown}`) : body.replace(new RegExp(`${keyRe.source}\\r?\\n?`, 'mi'), '');
+    } else if (value) {
+      body = body ? `${body.replace(/\s+$/, '')}\n${key}: ${shown}` : `${key}: ${shown}`;
+    }
+    body = body.replace(/\s+$/, '');
+    return `${fm[1]}${body}${body ? '\n' : ''}---\n${source.slice(fm[0].length)}`;
+  }
+  const lineRe = new RegExp(`^\\s*>>\\s*${key}\\s*:.*$`, 'mi');
+  if (lineRe.test(source)) {
+    return value ? source.replace(lineRe, `>> ${key}: ${value}`) : source.replace(new RegExp(`${lineRe.source}\\r?\\n?`, 'mi'), '');
+  }
+  if (!value) return source;
+  return `---\n${key}: ${shown}\n---\n\n${source.replace(/^\s+/, '')}`;
+}
+
 // Set the recipe's `title:` (frontmatter, or a `>> title:` line).
 function replaceTitleLine(text, title) {
   const value = /[:#]|^[\s'"&*!|>%@`{[]/.test(title) ? JSON.stringify(title) : title;

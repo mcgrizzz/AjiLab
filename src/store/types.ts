@@ -55,6 +55,7 @@ export interface VersionRecord {
   notes: string | null;    // derived from cooklang frontmatter
   servings: string | null; // derived from cooklang frontmatter
   icon: string | null;     // `icon:` in the frontmatter, if it's an icon
+  cocktail: boolean;       // `type: cocktail` in the frontmatter
   cooklang_text: string;
   created_at: string;
   updated_at: string;
@@ -144,6 +145,8 @@ export interface SheetDisplay {
   temp?: "F" | "C";
   units?: Record<string, string>;
   round?: "whole" | "five";
+  // A cocktail's jigger amounts in oz or ml (Units.drinkUnit).
+  drink?: "oz" | "ml";
 }
 
 export interface BranchCounts {
@@ -188,6 +191,8 @@ export interface RecipeRecord {
   // none chosen, when the sheet's `icon:` (default_icon) shows instead.
   icon: string;
   default_icon: string | null;
+  // The working copy says `type: cocktail`, else the current version does.
+  is_cocktail: boolean;
   // The folders it's in (folders.id), oldest first.
   folder_ids: string[];
   created_at: string;

@@ -1,0 +1,146 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { parseCooklang } from "../src/cooklang.ts";
+import { typicalProfile, dilutionFor, isCocktail } from "../src/cocktail/drink.ts";
+import { diffMetrics } from "../src/compare/metric-diff.ts";
+
+const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+const drink = (frontmatter, steps) => parseCooklang(`---\ntype: cocktail\n${frontmatter}\n---\n\n${steps}\n`);
+const metric = (parsed, name) => parsed.metrics.find((m) => m.name === name);
+
+test("a recipe is a cocktail only when its frontmatter says so", () => {
+  assert.equal(isCocktail({ type: "cocktail" }), true);
+  assert.equal(isCocktail({ type: "Cocktail " }), true);
+  assert.equal(isCocktail({ type: "bread" }), false);
+  assert.equal(isCocktail({}), false);
+  const bread = parseCooklang("Mix @flour{500%g} and @water{350%g}.\n");
+  assert.equal(bread.drink, undefined);
+  assert.ok(!bread.metrics.some((m) => m.drink));
+});
+
+test("ingredients match the most specific typical value, by whole words", () => {
+  assert.equal(typicalProfile("rye whiskey").matched, "rye");
+  assert.equal(typicalProfile("Rittenhouse Rye").matched, "rye");
+  assert.equal(typicalProfile("whisky").matched, "whiskey");
+  assert.equal(typicalProfile("orange bitters").matched, "bitters");
+  assert.equal(typicalProfile("Angostura bitters").profile.abv, 44.7);
+  assert.equal(typicalProfile("fresh lime juice").matched, "lime juice");
+  assert.equal(typicalProfile("ginger beer").matched, "ginger beer");
+  assert.equal(typicalProfile("ginger syrup").matched, "simple syrup (1:1)");
+  assert.equal(typicalProfile("rich demerara syrup").matched, "rich syrup (2:1)");
+  assert.equal(typicalProfile("sweet vermouth").matched, "sweet vermouth");
+  assert.equal(typicalProfile("Dolin dry vermouth").matched, "dry vermouth");
+  assert.equal(typicalProfile("yellow Chartreuse").matched, "yellow Chartreuse");
+  assert.equal(typicalProfile("cherry heering"), null);
+});
+
+test("dilution follows Arnold's fits for shaken and stirred, none otherwise", () => {
+  assert.ok(Math.abs(dilutionFor("stirred", 0.388) - 0.447) < 0.01);
+  assert.ok(Math.abs(dilutionFor("shaken", 0.23) - 0.52) < 0.01);
+  assert.equal(dilutionFor("built", 0.3), null);
+  assert.equal(dilutionFor(null, 0.3), null);
+});
+
+test("a Manhattan, stirred, finishes near 27% ABV, with its ratio and glass", () => {
+  const parsed = drink("method: stirred\nglass: Nick & Nora\nice: none\ngarnish: cherry",
+    "Stir @rye{2%oz}, @sweet vermouth{1%oz} and @Angostura bitters{2%dashes} with ice. Strain into a #Nick & Nora{}.");
+  const d = parsed.drink;
+  assert.equal(d.method_key, "stirred");
+  assert.equal(d.glass_key, "nick-and-nora");
+  assert.equal(d.ice_key, "none");
+  assert.equal(d.garnish, "cherry");
+  assert.deepEqual(d.ratio.map((r) => [r.name, r.parts]), [["rye", 2], ["sweet vermouth", 1]]);
+  assert.equal(d.ingredients.find((i) => i.name === "Angostura bitters").measure, "small");
+  // The list is in pour order, not by amount.
+  assert.deepEqual(parsed.ingredient_summary.flat.map((i) => i.name), ["rye", "sweet vermouth", "Angostura bitters"]);
+  assert.deepEqual(parsed.ingredient_summary.sections[0].ingredients.map((i) => i.name), ["rye", "sweet vermouth", "Angostura bitters"]);
+  const abv = metric(parsed, "ABV");
+  assert.equal(abv.drink, "abv");
+  assert.ok(abv.value > 26 && abv.value < 28.5, abv.display);
+  assert.ok(metric(parsed, "Dilution").value > 40);
+  assert.equal(metric(parsed, "Volume").format_unit, "ml");
+  assert.equal(d.overfull, false);
+});
+
+test("the numbers come in pour order, and what can't be measured isn't counted", () => {
+  const parsed = drink("method: built\nglass: highball\nice: cubes",
+    "Build @gin{2%oz} over ice in a #highball{}. Top with @soda water{top}. Rinse with @absinthe{1%rinse}. Garnish with @lime wedge{1}.");
+  const d = parsed.drink;
+  assert.deepEqual(d.ingredients.map((i) => [i.name, i.measure]),
+    [["gin", "volume"], ["soda water", "top"], ["absinthe", "rinse"], ["lime wedge", "none"]]);
+  // Built: no dilution estimate, so no Dilution and the gin is all there is.
+  assert.equal(metric(parsed, "Dilution"), undefined);
+  assert.equal(metric(parsed, "ABV").display, "42%");
+});
+
+test("a range gives a range, a too-big drink says so, and your own metric wins", () => {
+  const ranged = drink("method: shaken\nglass: coupe", "Shake @gin{1.5-2%oz}, @lime juice{1%oz} and @simple syrup{3/4%oz}.");
+  assert.ok(metric(ranged, "ABV").range);
+  assert.match(metric(ranged, "ABV").display, /^\d+(\.\d)?-\d+(\.\d)?%$/);
+  const big = drink("method: shaken\nglass: coupe", "Shake @gin{4%oz}, @lime juice{2%oz} and @simple syrup{2%oz}.");
+  assert.equal(big.drink.overfull, true);
+  const own = drink("method: stirred\nmetric.ABV: gin.ml / 2 | %", "Stir @gin{60%ml} and @dry vermouth{20%ml}.");
+  assert.equal(own.metrics.filter((m) => m.name === "ABV").length, 1);
+  assert.equal(metric(own, "ABV").drink, undefined);
+});
+
+test("unknown words are kept and shown, but don't drive an estimate", () => {
+  const parsed = drink("method: rolled gently\nglass: jam jar", "Mix @mystery liqueur{1%oz} and @gin{1%oz}.");
+  const d = parsed.drink;
+  assert.equal(d.method, "rolled gently");
+  assert.equal(d.method_key, "thrown");
+  assert.equal(d.glass, "jam jar");
+  assert.equal(d.glass_key, null);
+  assert.equal(d.ingredients[0].profile, null);
+  assert.equal(d.ingredients[0].measure, "volume");
+});
+
+test("compare carries which metrics are a drink's, so the client can show oz", () => {
+  const a = drink("method: stirred", "Stir @gin{2%oz} and @dry vermouth{1%oz}.");
+  const b = drink("method: stirred", "Stir @gin{2.5%oz} and @dry vermouth{0.5%oz}.");
+  const changes = diffMetrics(a.metrics, b.metrics);
+  assert.equal(changes.find((c) => c.name === "Volume").drink, "volume");
+  assert.equal(changes.find((c) => c.name === "ABV").kind, "changed");
+});
+
+function client() {
+  const context = vm.createContext({});
+  vm.runInContext(read("../public/js/units.js"), context);
+  vm.runInContext(read("../public/js/cooklang-render.js"), context);
+  vm.runInContext(read("../public/js/drinks.js"), context);
+  return { Units: vm.runInContext("Units", context), Drinks: vm.runInContext("Drinks", context) };
+}
+
+test("in a drink, jigger amounts show in oz or ml; spoons and dashes stay", () => {
+  const { Units } = client();
+  const oz = { overrides: {}, drink: "oz" };
+  const ml = { overrides: {}, drink: "ml" };
+  // Written in oz: as written in oz, converted (to the nearest 2.5) in ml.
+  assert.equal(Units.present("2", "oz", 1, oz, "rye"), null);
+  assert.equal(Units.present("3/4", "oz", 1, ml, "lemon juice").text, "22.5 ml");
+  assert.equal(Units.present("2", "oz", 1, ml, "rye").text, "60 ml");
+  // Written in ml: in oz to the nearest eighth.
+  assert.equal(Units.present("60", "ml", 1, oz, "rye").text, "2 oz");
+  assert.equal(Units.present("20", "ml", 1, oz, "lime").text, "⅝ oz");
+  assert.equal(Units.present("3", "cl", 1, oz, "gin").text, "1 oz");
+  // Scaled for two drinks.
+  assert.equal(Units.present("3/4", "oz", 2, oz, "lemon juice").text, "1½ oz");
+  // Not jigger measures.
+  assert.equal(Units.present("1", "tsp", 1, ml, "sugar"), null);
+  // Outside a drink, oz is still a weight.
+  assert.equal(Units.present("2", "oz", 1, { overrides: { rye: "ml" } }, "rye"), null);
+  // The picker offers volumes for a drink's oz.
+  assert.ok(Units.alternatives("2", "oz", 1, oz, "rye").some((o) => o.unitKey === "ml"));
+});
+
+test("a drink's volume metric reads in the reader's unit", () => {
+  const { Drinks } = client();
+  const parsed = drink("method: stirred", "Stir @gin{2%oz} and @dry vermouth{1%oz}.");
+  const volume = metric(parsed, "Volume");
+  assert.match(Drinks.metricDisplay(volume), /oz$/);
+  assert.equal(Drinks.metricDisplay(metric(parsed, "ABV")), metric(parsed, "ABV").display);
+  assert.equal(Drinks.displayText("90 ml", "volume"), "3 oz");
+  assert.equal(Drinks.displayText("27%", "abv"), "27%");
+});

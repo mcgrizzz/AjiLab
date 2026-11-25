@@ -218,7 +218,8 @@ const CL = {
         return `<span class="metric-chip metric-chip-error" title="${tip}"><span class="metric-name">${safeName}</span> <span class="metric-icon" aria-hidden="true">⚠</span></span>`;
       }
       const tip = m.formula ? escHtml(`${m.formula}${m.format_unit ? ' | ' + m.format_unit : ''}`) : '';
-      return `<span class="metric-chip"${tip ? ` title="${tip}"` : ''}><span class="metric-name">${safeName}</span> <span class="metric-value">${escHtml(m.display || '')}</span></span>`;
+      const shown = typeof Drinks !== 'undefined' ? Drinks.metricDisplay(m) : m.display;
+      return `<span class="metric-chip"${tip ? ` title="${tip}"` : ''}><span class="metric-name">${safeName}</span> <span class="metric-value">${escHtml(shown || '')}</span></span>`;
     }).join('');
     return `<div class="recipe-metrics">${chips}</div>`;
   },

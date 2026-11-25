@@ -13,6 +13,8 @@ export interface MetricChange {
   to_display: string | null;
   // "+26.7 pts" for percentages, "+12.5%" otherwise; null when not numeric.
   delta_display: string | null;
+  // A cocktail's own number (volume, abv, …), as on ComputedMetric.
+  drink?: ComputedMetric["drink"];
 }
 
 function signed(value: number, suffix: string): string {
@@ -47,25 +49,26 @@ export function diffMetrics(fromMetrics: ComputedMetric[], toMetrics: ComputedMe
   const visible = (list: ComputedMetric[]) => (list || []).filter((m) => !m.hidden);
   const from = new Map(visible(fromMetrics).map((m) => [m.name, m]));
   const out: MetricChange[] = [];
+  const add = (change: MetricChange, metric: ComputedMetric) => out.push(metric.drink ? { ...change, drink: metric.drink } : change);
   for (const to of visible(toMetrics)) {
     const prev = from.get(to.name);
     from.delete(to.name);
     if (!prev) {
-      out.push({ name: to.name, format_unit: to.format_unit, kind: "added", from_display: null, to_display: shown(to), delta_display: null });
+      add({ name: to.name, format_unit: to.format_unit, kind: "added", from_display: null, to_display: shown(to), delta_display: null }, to);
       continue;
     }
     const same = shown(prev) === shown(to);
-    out.push({
+    add({
       name: to.name,
       format_unit: to.format_unit,
       kind: same ? "same" : "changed",
       from_display: shown(prev),
       to_display: shown(to),
       delta_display: same ? null : delta(prev, to),
-    });
+    }, to);
   }
   for (const prev of from.values()) {
-    out.push({ name: prev.name, format_unit: prev.format_unit, kind: "removed", from_display: shown(prev), to_display: null, delta_display: null });
+    add({ name: prev.name, format_unit: prev.format_unit, kind: "removed", from_display: shown(prev), to_display: null, delta_display: null }, prev);
   }
   return out;
 }

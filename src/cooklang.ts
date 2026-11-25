@@ -2,6 +2,9 @@
 // compare, and tests all import from this barrel; individual feature modules
 // import from each other via their direct paths under ./cooklang/.
 
+import type { DrinkSpec } from "./cocktail/drink.ts";
+export type { DrinkSpec } from "./cocktail/drink.ts";
+
 export interface RecipeReferenceResolution {
   found: boolean;
   slug: string;
@@ -118,6 +121,9 @@ export interface ComputedMetric {
   display: string | null;   // pre-formatted '70%' / '850 g' / '0.7' / '73-76%'
   range?: { min: number; max: number }; // set when a range in the recipe gives a range ('73-76%'); value is min
   error: string | null;     // human-readable cause when evaluation fails
+  // A cocktail's own number (src/cocktail/drink.ts), worked out rather than
+  // written as a formula: the client shows its volume in the reader's unit.
+  drink?: "volume" | "abv" | "sugar" | "acid" | "dilution";
 }
 
 export interface ParsedRecipe {
@@ -128,6 +134,8 @@ export interface ParsedRecipe {
   metrics: ComputedMetric[];
   steps: ParsedStep[][];
   editable_tokens: EditableQuantityToken[];
+  // Set when the frontmatter says `type: cocktail`.
+  drink?: DrinkSpec | null;
   error?: string;
 }
 

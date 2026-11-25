@@ -36,6 +36,7 @@ Object.assign(RecipeView, {
             </div>
             ${servings ? `<span class="text-muted" style="font-size:0.8rem">Serves ${escHtml(servings)}</span>` : ''}
           </div>
+          ${parsed.drink ? this.drinkUnitControlHtml() : ''}
           <div id="unit-control">${this.unitControlHtml()}</div>
           ${ingredientToggle}
           <div id="ing-list">${CL.renderIngredientSummary(parsed.ingredient_summary, this.scale, {
@@ -71,9 +72,8 @@ Object.assign(RecipeView, {
         <div id="steps-list">${CL.renderSteps(parsed.steps, this.scale, parsed.metadata, this.showAmounts, this.stepRenderOptions())}</div>
       </div>` : '';
 
-    const metricsHtml = CL.renderMetrics(parsed.metrics);
     return `
-      ${metricsHtml}
+      <div id="recipe-numbers">${this.recipeNumbersHtml()}</div>
       ${notes ? `
         <div class="notes-card">
           <div class="notes-actions">
@@ -120,7 +120,7 @@ Object.assign(RecipeView, {
       const has = !!icon;
       slot.innerHTML = `
         <button type="button" class="header-thumb-card header-thumb-icon${has ? '' : ' header-thumb-card-empty'}" onclick="RecipeView.chooseIcon()" title="${has ? 'Change the icon' : 'Choose an icon'}" aria-label="${has ? 'Change the icon' : 'Choose an icon'}">
-          ${RecipeIcons.html(icon, '<span class="header-thumb-glyph">🍽</span>')}
+          ${RecipeIcons.html(icon, `<span class="header-thumb-glyph">${this.recipe.is_cocktail ? '🍸' : '🍽'}</span>`)}
         </button>`;
     }
     this.renderHeaderFolders();
@@ -272,6 +272,64 @@ Object.assign(RecipeView, {
     if (unitControl) unitControl.innerHTML = this.unitControlHtml();
   },
 
+  // The metric chips, and for a cocktail its spec card.
+  recipeNumbersHtml() {
+    const parsed = this.parsed;
+    return `${CL.renderMetrics(parsed?.metrics)}${parsed?.drink ? Drinks.specCardHtml(parsed.drink) : ''}`;
+  },
+
+  // ── Cocktails ──
+  // Jigger amounts in oz or ml, kept on this device (Units.drinkUnit).
+  drinkUnitControlHtml() {
+    const unit = Units.drinkUnit();
+    const button = (u, label) => `<button type="button" class="scale-btn${unit === u ? ' active' : ''}" aria-pressed="${unit === u}" onclick="RecipeView.setDrinkUnit('${u}')">${label}</button>`;
+    return `<div class="scale-control drink-unit-control" role="group" aria-label="Amounts in">
+      <span class="scale-label">Amounts in:</span>
+      <div class="scale-btns">${button('oz', 'oz')}${button('ml', 'ml')}</div>
+    </div>`;
+  },
+
+  setDrinkUnit(unit) {
+    Units.setDrinkUnit(unit);
+    document.querySelectorAll('.drink-unit-control .scale-btn').forEach((b) => {
+      const on = b.textContent.trim() === unit;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    this.rerenderAmounts();
+    const numbers = document.getElementById('recipe-numbers');
+    if (numbers) {
+      numbers.innerHTML = this.recipeNumbersHtml();
+      this.loadDrinkBalance();
+    }
+  },
+
+  // Sugar against acid for the sheet on screen, then with the current
+  // version, open tests and working copy beside it once they're parsed.
+  async loadDrinkBalance() {
+    const el = document.getElementById('drink-balance');
+    const drink = this.parsed?.drink;
+    if (!el || !drink) return;
+    const active = this.activeVersion;
+    const here = Drinks.balanceOf(drink);
+    if (!here) { el.innerHTML = ''; return; }
+    const points = [{ label: active?.label || 'This sheet', current: true, ...here }];
+    el.innerHTML = Drinks.balanceChartHtml(points);
+    const recipe = this.recipe || {};
+    const seen = new Set([active?.id]);
+    const others = [recipe.current_version, ...(recipe.open_tests || []), recipe.has_unreleased_changes ? recipe.draft : null]
+      .filter((e) => e?.cooklang_text && !seen.has(e.id) && seen.add(e.id))
+      .slice(0, 6);
+    if (!others.length) return;
+    const parsedOthers = await Promise.all(others.map((e) => API.post(`/recipes/${this.slug}/draft/parse`, { cooklang_text: e.cooklang_text }).catch(() => null)));
+    if (document.getElementById('drink-balance') !== el) return;
+    parsedOthers.forEach((p, i) => {
+      const b = Drinks.balanceOf(p?.drink);
+      if (b) points.push({ label: others[i].label || 'Working copy', current: false, ...b });
+    });
+    el.innerHTML = Drinks.balanceChartHtml(points);
+  },
+
   stepRenderOptions() {
     return { temperatureUnit: this.temperatureUnit, units: this.unitView(), timers: true };
   },
@@ -281,7 +339,7 @@ Object.assign(RecipeView, {
   // until a different recipe is opened. Steps and print follow them too.
   unitView(slug = this.slug) {
     const overrides = this.unitOverrides?.slug === slug ? this.unitOverrides.map : {};
-    return { overrides };
+    return this.parsed?.drink ? { overrides, drink: Units.drinkUnit() } : { overrides };
   },
 
   unitControlHtml() {

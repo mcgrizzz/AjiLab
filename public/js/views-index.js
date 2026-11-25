@@ -3,6 +3,10 @@ const IndexView = {
   // The folder being shown ('' is All), from `/?folder=<id>`.
   folderId: '',
   folders: [],
+  // Only drinks (`/?kind=cocktail`), and whether the library has any, so the
+  // Cocktails chip shows only when there's something to filter.
+  kind: '',
+  hasCocktails: false,
   listToken: 0,
 
   // Plain clicks navigate in-app; modified/middle clicks fall through to the
@@ -40,6 +44,7 @@ const IndexView = {
 
   async render(container) {
     this.folderId = new URL(location.href).searchParams.get('folder') || '';
+    this.kind = new URL(location.href).searchParams.get('kind') === 'cocktail' ? 'cocktail' : '';
     container.innerHTML = `
       <div class="search-bar">
         <div class="search-wrap">
@@ -86,9 +91,10 @@ const IndexView = {
     }
     const bar = document.getElementById('folder-bar');
     if (bar) {
-      const chip = (id, inner, label) => `<button type="button" class="folder-chip" aria-pressed="${this.folderId === id}" onclick="IndexView.openFolder('${escHtml(id)}')" aria-label="${escHtml(label)}">${inner}</button>`;
+      const chip = (id, inner, label, pressed = this.folderId === id) => `<button type="button" class="folder-chip" aria-pressed="${pressed}" onclick="IndexView.openFolder('${escHtml(id)}')" aria-label="${escHtml(label)}">${inner}</button>`;
       bar.innerHTML = [
-        chip('', '<span class="folder-chip-name">All</span>', 'All recipes'),
+        chip('', '<span class="folder-chip-name">All</span>', 'All recipes', !this.folderId && !this.kind),
+        this.hasCocktails || this.kind ? `<button type="button" class="folder-chip" aria-pressed="${this.kind === 'cocktail'}" onclick="IndexView.toggleCocktails()" aria-label="Only cocktails"><span class="folder-chip-icon">🍸</span><span class="folder-chip-name">Cocktails</span></button>` : '',
         ...this.folders.map((f) => chip(f.id,
           `<span class="folder-chip-icon">${Folders.iconHtml(f)}</span><span class="folder-chip-name">${escHtml(f.name)}</span><span class="folder-chip-count">${f.recipe_count}</span>`,
           `${f.name}, ${f.recipe_count} recipe${f.recipe_count === 1 ? '' : 's'}`)),
@@ -109,9 +115,25 @@ const IndexView = {
     }
   },
 
+  syncListUrl() {
+    const params = new URLSearchParams();
+    if (this.folderId) params.set('folder', this.folderId);
+    if (this.kind) params.set('kind', this.kind);
+    history.replaceState({}, '', params.size ? `/?${params}` : '/');
+  },
+
+  async toggleCocktails() {
+    this.kind = this.kind ? '' : 'cocktail';
+    this.syncListUrl();
+    await this.renderFolders();
+    await this.loadList(this.query());
+  },
+
   async openFolder(id) {
     this.folderId = id || '';
-    history.replaceState({}, '', this.folderId ? `/?folder=${encodeURIComponent(this.folderId)}` : '/');
+    // All clears the Cocktails filter too.
+    if (!this.folderId) this.kind = '';
+    this.syncListUrl();
     await this.renderFolders();
     await this.loadList(this.query());
   },
@@ -197,9 +219,19 @@ const IndexView = {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       if (this.folderId) params.set('folder', this.folderId);
-      const recipes = await API.get(`/recipes${params.size ? `?${params}` : ''}`);
+      const all = await API.get(`/recipes${params.size ? `?${params}` : ''}`);
       if (token !== this.listToken) return;
+      if (!this.hasCocktails && all.some((r) => r.is_cocktail)) {
+        this.hasCocktails = true;
+        this.renderFolders();
+      }
+      const recipes = this.kind === 'cocktail' ? all.filter((r) => r.is_cocktail) : all;
       const folder = this.currentFolder();
+      if (recipes.length === 0 && this.kind && all.length) {
+        list.innerHTML = `<div class="empty-state"><h2>No cocktails${q ? ` match “${escHtml(q)}”` : ''}${folder ? ` in ${escHtml(folder.name)}` : ''}</h2>
+          <button class="btn mt12" onclick="IndexView.toggleCocktails()">Show everything</button></div>`;
+        return;
+      }
       if (recipes.length === 0 && folder) {
         list.innerHTML = q
           ? `<div class="empty-state"><h2>Nothing in ${escHtml(folder.name)} matches “${escHtml(q)}”</h2>
@@ -244,7 +276,7 @@ const IndexView = {
         if (r.draft_change_label) badges.push(`<span class="badge badge-in-progress">${escHtml(r.draft_change_label)}</span>`);
         const thumb = r.thumbnail_image_id
           ? `<img src="/api/images/${r.thumbnail_image_id}" alt="${escHtml(r.title)}" loading="lazy" />`
-          : RecipeIcons.html(RecipeIcons.of(r), '🍽');
+          : RecipeIcons.html(RecipeIcons.of(r), r.is_cocktail ? '🍸' : '🍽');
         const href = `/recipe/${encodeURIComponent(r.slug)}`;
         return `<a class="recipe-card" href="${escHtml(href)}" onclick="return IndexView.openRecipe(event, this)">
           <div class="recipe-thumb">${thumb}</div>

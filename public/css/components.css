@@ -522,3 +522,27 @@ button.s-timer-start:hover { text-decoration: underline; text-underline-offset: 
   padding: 4px 6px;
   cursor: pointer;
 }
+
+/* New recipe: a recipe or a cocktail. */
+.new-recipe-kind {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.new-recipe-kind legend {
+  float: left;
+  margin-right: 4px;
+}
+
+.new-recipe-kind label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}

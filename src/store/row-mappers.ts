@@ -81,6 +81,7 @@ export function entryRowToVersion(row: EntryRow): VersionRecord {
     notes: parsed.notes,
     servings: parsed.servings,
     icon: parsed.icon,
+    cocktail: parsed.cocktail,
     cooklang_text: row.cooklang_text || "",
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),

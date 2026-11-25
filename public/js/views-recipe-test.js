@@ -30,6 +30,7 @@ Object.assign(RecipeView, {
       </div>`;
     StickyFit.watch([body.querySelector('.recipe-sidebar')]);
     this.renderImageManager();
+    this.loadDrinkBalance();
     if (test.base_version) this.loadTestChanges(test);
     if (cooked) this.loadTestCooks(test);
   },

@@ -274,7 +274,9 @@ Object.assign(RecipeView, {
     const from = (text) => `<span class="diff-from">${escHtml(text || '—')}</span>`;
     const to = (text) => `<span class="diff-to">${escHtml(text || '—')}</span>`;
     const meta = (text) => (text ? `<span class="diff-row-meta">${escHtml(text)}</span>` : '');
-    return `<div class="diff-metrics">${metrics.map((metric) => {
+    return `<div class="diff-metrics">${metrics.map((raw) => {
+      // A drink's volume in the reader's oz or ml.
+      const metric = raw.drink ? { ...raw, from_display: Drinks.displayText(raw.from_display, raw.drink), to_display: Drinks.displayText(raw.to_display, raw.drink) } : raw;
       const name = `<span class="diff-metric-name">${escHtml(metric.name)}</span>`;
       if (metric.kind === 'added') return `<div class="diff-metric diff-added">${name} ${to(metric.to_display)}${meta('new')}</div>`;
       if (metric.kind === 'removed') return `<div class="diff-metric diff-removed">${name} ${from(metric.from_display)}${meta('removed')}</div>`;
