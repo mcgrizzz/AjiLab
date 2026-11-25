@@ -94,7 +94,7 @@ const Drinks = (() => {
     return `<details class="drink-sources">
       <summary>Where the numbers come from</summary>
       <table class="drink-sources-table"><tbody>${rows}</tbody></table>
-      <p class="drink-sources-note">Typical values for each kind of ingredient, not your bottles. Dilution follows Dave Arnold's measurements for shaken and stirred drinks (<i>Liquid Intelligence</i>), from the ABV before ice.</p>
+      <p class="drink-sources-note">Published figures for a typical bottle of each kind (<a href="https://www.cocktailchemistrylab.com/calculator-ingredients" target="_blank" rel="noopener">Cocktail Chemistry's ingredient table</a>; spirits at 80 proof unless the name says 100 proof or bonded), not your bottles. Dilution follows Dave Arnold's fits for shaken and stirred drinks (<i>Liquid Intelligence</i>), from the ABV before ice.</p>
     </details>`;
   }
 

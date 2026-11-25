@@ -24,16 +24,23 @@ test("ingredients match the most specific typical value, by whole words", () => 
   assert.equal(typicalProfile("rye whiskey").matched, "rye");
   assert.equal(typicalProfile("Rittenhouse Rye").matched, "rye");
   assert.equal(typicalProfile("whisky").matched, "whiskey");
-  assert.equal(typicalProfile("orange bitters").matched, "bitters");
+  assert.equal(typicalProfile("orange bitters").matched, "orange bitters (Fee Brothers)");
+  assert.equal(typicalProfile("aromatic bitters").matched, "bitters (as Angostura)");
   assert.equal(typicalProfile("Angostura bitters").profile.abv, 44.7);
   assert.equal(typicalProfile("fresh lime juice").matched, "lime juice");
-  assert.equal(typicalProfile("ginger beer").matched, "ginger beer");
+  // Whole words: "gin" isn't in "ginger beer" (which the table doesn't have).
+  assert.equal(typicalProfile("ginger beer"), null);
   assert.equal(typicalProfile("ginger syrup").matched, "simple syrup (1:1)");
-  assert.equal(typicalProfile("rich demerara syrup").matched, "rich syrup (2:1)");
+  assert.equal(typicalProfile("rich demerara syrup").matched, "rich simple syrup (2:1)");
   assert.equal(typicalProfile("sweet vermouth").matched, "sweet vermouth");
   assert.equal(typicalProfile("Dolin dry vermouth").matched, "dry vermouth");
   assert.equal(typicalProfile("yellow Chartreuse").matched, "yellow Chartreuse");
-  assert.equal(typicalProfile("cherry heering"), null);
+  assert.equal(typicalProfile("falernum"), null);
+  // Spirits are 80 proof unless the name says otherwise.
+  assert.equal(typicalProfile("rye").profile.abv, 40);
+  assert.equal(typicalProfile("bonded rye").profile.abv, 50);
+  assert.equal(typicalProfile("Rittenhouse rye 100 proof").matched, "rye (100 proof)");
+  assert.equal(typicalProfile("honey"), null);
 });
 
 test("dilution follows Arnold's fits for shaken and stirred, none otherwise", () => {
@@ -45,17 +52,17 @@ test("dilution follows Arnold's fits for shaken and stirred, none otherwise", ()
 
 test("a Manhattan, stirred, finishes near 27% ABV, with its ratio and glass", () => {
   const parsed = drink("method: stirred\nglass: Nick & Nora\nice: none\ngarnish: cherry",
-    "Stir @rye{2%oz}, @sweet vermouth{1%oz} and @Angostura bitters{2%dashes} with ice. Strain into a #Nick & Nora{}.");
+    "Stir @bonded rye{2%oz}, @sweet vermouth{1%oz} and @Angostura bitters{2%dashes} with ice. Strain into a #Nick & Nora{}.");
   const d = parsed.drink;
   assert.equal(d.method_key, "stirred");
   assert.equal(d.glass_key, "nick-and-nora");
   assert.equal(d.ice_key, "none");
   assert.equal(d.garnish, "cherry");
-  assert.deepEqual(d.ratio.map((r) => [r.name, r.parts]), [["rye", 2], ["sweet vermouth", 1]]);
+  assert.deepEqual(d.ratio.map((r) => [r.name, r.parts]), [["bonded rye", 2], ["sweet vermouth", 1]]);
   assert.equal(d.ingredients.find((i) => i.name === "Angostura bitters").measure, "small");
   // The list is in pour order, not by amount.
-  assert.deepEqual(parsed.ingredient_summary.flat.map((i) => i.name), ["rye", "sweet vermouth", "Angostura bitters"]);
-  assert.deepEqual(parsed.ingredient_summary.sections[0].ingredients.map((i) => i.name), ["rye", "sweet vermouth", "Angostura bitters"]);
+  assert.deepEqual(parsed.ingredient_summary.flat.map((i) => i.name), ["bonded rye", "sweet vermouth", "Angostura bitters"]);
+  assert.deepEqual(parsed.ingredient_summary.sections[0].ingredients.map((i) => i.name), ["bonded rye", "sweet vermouth", "Angostura bitters"]);
   const abv = metric(parsed, "ABV");
   assert.equal(abv.drink, "abv");
   assert.ok(abv.value > 26 && abv.value < 28.5, abv.display);
@@ -72,7 +79,7 @@ test("the numbers come in pour order, and what can't be measured isn't counted",
     [["gin", "volume"], ["soda water", "top"], ["absinthe", "rinse"], ["lime wedge", "none"]]);
   // Built: no dilution estimate, so no Dilution and the gin is all there is.
   assert.equal(metric(parsed, "Dilution"), undefined);
-  assert.equal(metric(parsed, "ABV").display, "42%");
+  assert.equal(metric(parsed, "ABV").display, "40%");
 });
 
 test("a range gives a range, a too-big drink says so, and your own metric wins", () => {

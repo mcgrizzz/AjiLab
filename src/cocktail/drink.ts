@@ -5,8 +5,9 @@
 // ingredients: volume, ABV, sugar and acid, before and after dilution.
 //
 // What each ingredient is (ABV, sugar, acid) comes from TYPICAL below, matched
-// by name. They're typical values for the category, not any one bottle; a
-// Bar page with your own bottles will override them. Dilution follows Dave
+// by name: published figures for a typical bottle of each kind (see its
+// comment for the source), not your bottle; a Bar page with your own bottles
+// will override them. Dilution follows Dave
 // Arnold's fits for shaken and stirred drinks (Liquid Intelligence), which
 // depend only on the starting ABV. Other methods get no estimate, and the
 // numbers are shown before dilution.
@@ -108,9 +109,14 @@ export const DRINK_ICES: Array<{ key: string; label: string; aliases: string[] }
 ];
 
 // ── Typical ingredient values ──
-// Matched by the longest keyword found in the ingredient's name ("Rittenhouse
-// rye" → rye), with bitters checked first so "orange bitters" isn't juice.
-// Values: ABV %, sugar g/100 mL, acid g/100 mL. Typical for the category.
+// From the ingredient table of Cocktail Chemistry's calculator
+// (cocktailchemistrylab.com/calculator-ingredients), checked Nov 2026: ABV %,
+// sugar g/100 ml, acid g/100 ml. Spirits are taken at 80 proof (40%) unless
+// the name says 100 proof or bonded. A few entries are true by definition
+// (water, soda, Navy-strength gin at 57%); anything else that table doesn't
+// have is left out, so it counts as volume only and the page says so.
+// Matched by the most specific whole-word keyword in the ingredient's name
+// ("Rittenhouse rye" → rye), bitters first so "orange bitters" isn't juice.
 // `generic`: a word that names the family, so a more specific match in the
 // same name wins ("rye whiskey" is rye).
 type TypicalEntry = { name: string; keys: string[]; profile: DrinkProfile; first?: boolean; generic?: boolean };
@@ -119,72 +125,95 @@ const p = (abv: number, sugar = 0, acid = 0): DrinkProfile => ({ abv, sugar, aci
 const TYPICAL: TypicalEntry[] = [
   // Bitters (dashes): checked before everything else.
   { name: "Angostura bitters", keys: ["angostura"], profile: p(44.7, 4.2), first: true },
-  { name: "Peychaud's bitters", keys: ["peychaud"], profile: p(35, 5), first: true },
-  { name: "bitters", keys: ["bitters"], profile: p(40), first: true },
-  // Spirits.
+  { name: "Peychaud's bitters", keys: ["peychaud", "peychaud's"], profile: p(35, 5), first: true },
+  { name: "orange bitters (Fee Brothers)", keys: ["orange bitters", "fee brothers"], profile: p(9, 12.5), first: true },
+  { name: "bitters (as Angostura)", keys: ["bitters", "aromatic bitters"], profile: p(44.7, 4.2), first: true, generic: true },
+  // Spirits, at 80 proof.
   { name: "vodka", keys: ["vodka"], profile: p(40) },
-  { name: "gin", keys: ["gin", "genever", "old tom"], profile: p(42) },
-  { name: "sloe gin", keys: ["sloe gin"], profile: p(26, 25) },
-  { name: "Navy-strength gin", keys: ["navy strength gin", "navy-strength gin"], profile: p(57) },
-  { name: "rye", keys: ["rye"], profile: p(50) },
-  { name: "bourbon", keys: ["bourbon"], profile: p(45) },
-  { name: "whiskey", keys: ["whiskey", "whisky"], profile: p(43), generic: true },
-  { name: "Scotch", keys: ["scotch"], profile: p(43) },
-  { name: "rum", keys: ["rum", "rhum", "cachaça", "cachaca"], profile: p(40) },
-  { name: "overproof rum", keys: ["overproof rum", "overproof"], profile: p(63) },
-  { name: "tequila", keys: ["tequila"], profile: p(40) },
-  { name: "mezcal", keys: ["mezcal"], profile: p(45) },
+  { name: "gin", keys: ["gin", "london dry gin", "old tom"], profile: p(40) },
+  { name: "Plymouth gin", keys: ["plymouth", "plymouth gin"], profile: p(41.2) },
+  { name: "Navy-strength gin", keys: ["navy strength gin", "navy-strength gin", "navy strength"], profile: p(57) },
+  { name: "rye", keys: ["rye"], profile: p(40) },
+  { name: "bourbon", keys: ["bourbon"], profile: p(40) },
+  { name: "Scotch", keys: ["scotch"], profile: p(40) },
+  { name: "Japanese whisky", keys: ["japanese whisky"], profile: p(40) },
+  { name: "whiskey", keys: ["whiskey", "whisky"], profile: p(40), generic: true },
+  { name: "rum", keys: ["rum", "rhum"], profile: p(40) },
+  { name: "151-proof rum", keys: ["151", "overproof rum", "overproof"], profile: p(75.5) },
+  { name: "cachaça", keys: ["cachaça", "cachaca"], profile: p(40) },
+  { name: "tequila", keys: ["tequila", "blanco", "reposado"], profile: p(40) },
+  { name: "mezcal", keys: ["mezcal"], profile: p(40) },
   { name: "brandy", keys: ["brandy", "cognac", "armagnac", "calvados", "pisco", "applejack"], profile: p(40) },
-  { name: "absinthe", keys: ["absinthe", "pastis"], profile: p(60) },
-  // Fortified and wine.
-  { name: "sweet vermouth", keys: ["sweet vermouth", "rosso vermouth", "red vermouth", "vermouth di torino"], profile: p(16.5, 16, 0.6) },
+  { name: "absinthe", keys: ["absinthe"], profile: p(60) },
+  // Fortified wine and wine.
+  { name: "sweet vermouth", keys: ["sweet vermouth", "rosso vermouth", "red vermouth", "carpano antica", "vermouth di torino"], profile: p(16.5, 16, 0.6) },
+  { name: "Dolin Rouge", keys: ["dolin rouge"], profile: p(16, 13, 0.6) },
   { name: "dry vermouth", keys: ["dry vermouth", "vermouth", "french vermouth"], profile: p(17.5, 3, 0.6) },
-  { name: "blanc vermouth", keys: ["blanc vermouth", "bianco vermouth"], profile: p(16, 13, 0.6) },
-  { name: "Lillet", keys: ["lillet", "cocchi americano", "kina"], profile: p(17, 9.5, 0.6) },
-  { name: "sherry (dry)", keys: ["sherry", "fino", "manzanilla", "amontillado"], profile: p(16, 0.5, 0.5) },
-  { name: "sparkling wine", keys: ["sparkling wine", "champagne", "prosecco", "cava", "crémant", "cremant"], profile: p(12, 1.5, 0.6) },
-  // Liqueurs and modifiers.
-  { name: "orange liqueur", keys: ["triple sec", "cointreau", "curaçao", "curacao", "orange liqueur", "grand marnier"], profile: p(40, 25) },
+  { name: "blanc vermouth", keys: ["blanc vermouth", "bianco vermouth", "dolin blanc"], profile: p(16, 13, 0.6) },
+  { name: "Lillet Blanc", keys: ["lillet"], profile: p(17, 9.5, 0.6) },
+  { name: "red wine", keys: ["red wine", "cabernet sauvignon", "cabernet"], profile: p(14.5, 0.2, 0.6) },
+  // Liqueurs and amari.
+  { name: "triple sec", keys: ["triple sec", "cointreau", "curaçao", "curacao", "orange liqueur"], profile: p(40, 25) },
+  { name: "Grand Marnier", keys: ["grand marnier"], profile: p(40, 21.4) },
   { name: "Campari", keys: ["campari"], profile: p(24, 24) },
-  { name: "Aperol", keys: ["aperol"], profile: p(11, 26) },
-  { name: "maraschino", keys: ["maraschino"], profile: p(32, 35) },
-  { name: "green Chartreuse", keys: ["green chartreuse", "chartreuse"], profile: p(55, 25) },
-  { name: "yellow Chartreuse", keys: ["yellow chartreuse"], profile: p(40, 31) },
+  { name: "Aperol", keys: ["aperol"], profile: p(11, 24) },
+  { name: "Suze", keys: ["suze"], profile: p(20, 16) },
+  { name: "Amer Picon", keys: ["amer picon", "picon"], profile: p(15, 20) },
+  { name: "Averna", keys: ["averna"], profile: p(29, 16) },
+  { name: "Amaro CioCiaro", keys: ["ciociaro"], profile: p(30, 16) },
+  { name: "amaro (as Averna)", keys: ["amaro", "amari"], profile: p(29, 16), generic: true },
+  { name: "Fernet-Branca", keys: ["fernet", "fernet-branca", "fernet branca"], profile: p(39, 8) },
+  { name: "Jägermeister", keys: ["jägermeister", "jagermeister", "jäger", "jager"], profile: p(35, 13.6) },
   { name: "Bénédictine", keys: ["bénédictine", "benedictine"], profile: p(40, 24.5) },
-  { name: "elderflower liqueur", keys: ["st-germain", "st germain", "elderflower liqueur"], profile: p(20, 33) },
-  { name: "coffee liqueur", keys: ["coffee liqueur", "kahlúa", "kahlua"], profile: p(20, 40) },
-  { name: "falernum", keys: ["falernum"], profile: p(11, 25, 0.3) },
-  { name: "amaro", keys: ["amaro", "amari", "averna", "montenegro", "nonino", "ramazzotti"], profile: p(28, 20) },
-  { name: "Fernet", keys: ["fernet"], profile: p(39, 8) },
-  { name: "Cynar", keys: ["cynar"], profile: p(16.5, 18) },
+  { name: "Drambuie", keys: ["drambuie"], profile: p(40, 30) },
+  { name: "green Chartreuse", keys: ["green chartreuse", "chartreuse"], profile: p(55, 25) },
+  { name: "yellow Chartreuse", keys: ["yellow chartreuse"], profile: p(40, 31.2) },
+  { name: "maraschino", keys: ["maraschino", "luxardo"], profile: p(32, 35) },
+  { name: "cherry liqueur", keys: ["cherry liqueur", "cherry heering", "heering"], profile: p(24, 36) },
+  { name: "elderflower liqueur", keys: ["st-germain", "st germain", "elderflower liqueur", "elderflower"], profile: p(20, 37) },
+  { name: "crème de cacao", keys: ["crème de cacao", "creme de cacao", "cacao"], profile: p(24, 39.5) },
+  { name: "crème de violette", keys: ["crème de violette", "creme de violette", "violette"], profile: p(20, 37.5) },
+  { name: "amaretto", keys: ["amaretto"], profile: p(24, 41) },
+  { name: "coffee liqueur (as Kahlúa)", keys: ["coffee liqueur", "kahlúa", "kahlua"], profile: p(20, 49.1) },
+  { name: "Mr Black", keys: ["mr black", "mr. black"], profile: p(25, 25.1) },
   // Syrups (no alcohol). A name ending in "syrup" with no better match is
-  // taken as 1:1 simple syrup, or 2:1 when it says rich.
-  { name: "simple syrup (1:1)", keys: ["simple syrup", "simple", "sugar syrup", "gomme"], profile: p(0, 61.5) },
-  { name: "rich syrup (2:1)", keys: ["rich simple syrup", "rich syrup", "rich demerara syrup", "2:1 syrup", "rich simple"], profile: p(0, 88) },
-  { name: "honey syrup", keys: ["honey syrup"], profile: p(0, 58) },
+  // taken as 1:1 simple syrup, or rich when it says so.
+  { name: "simple syrup (1:1)", keys: ["simple syrup", "simple", "sugar syrup", "demerara syrup", "gomme"], profile: p(0, 61.5) },
+  { name: "rich simple syrup (2:1)", keys: ["rich simple syrup", "rich syrup", "rich demerara syrup", "2:1 syrup", "rich simple"], profile: p(0, 80) },
+  { name: "honey syrup", keys: ["honey syrup"], profile: p(0, 61.5) },
   { name: "agave syrup", keys: ["agave syrup", "agave nectar", "agave"], profile: p(0, 61.5) },
-  { name: "maple syrup", keys: ["maple syrup", "maple"], profile: p(0, 87) },
-  { name: "grenadine", keys: ["grenadine"], profile: p(0, 60, 0.4) },
-  { name: "orgeat", keys: ["orgeat"], profile: p(0, 60) },
+  { name: "maple syrup", keys: ["maple syrup", "maple"], profile: p(0, 87.5) },
+  { name: "grenadine", keys: ["grenadine"], profile: p(0, 66.6) },
+  { name: "orgeat", keys: ["orgeat"], profile: p(0, 61.5) },
+  { name: "commercial orgeat", keys: ["commercial orgeat"], profile: p(0, 85.5) },
+  { name: "cream of coconut", keys: ["cream of coconut", "coco lopez", "coco lópez"], profile: p(0, 44) },
   // Juices.
   { name: "lime juice", keys: ["lime juice", "lime"], profile: p(0, 1.6, 6) },
   { name: "lemon juice", keys: ["lemon juice", "lemon"], profile: p(0, 1.6, 6) },
   { name: "grapefruit juice", keys: ["grapefruit juice", "grapefruit"], profile: p(0, 10.4, 2.4) },
   { name: "orange juice", keys: ["orange juice"], profile: p(0, 12.4, 0.8) },
-  { name: "pineapple juice", keys: ["pineapple juice", "pineapple"], profile: p(0, 10, 0.8) },
-  { name: "cranberry juice", keys: ["cranberry juice", "cranberry"], profile: p(0, 13, 1) },
+  { name: "pineapple juice", keys: ["pineapple juice", "pineapple"], profile: p(0, 6, 0.9) },
+  { name: "cranberry juice", keys: ["cranberry juice", "cranberry"], profile: p(0, 13.3, 3.6) },
+  { name: "strawberry juice", keys: ["strawberry juice"], profile: p(0, 8, 1.5) },
+  { name: "Concord grape juice", keys: ["concord grape juice", "grape juice"], profile: p(0, 18, 0.5) },
+  { name: "apple juice (Granny Smith)", keys: ["apple juice", "granny smith"], profile: p(0, 13, 0.9) },
+  { name: "Honeycrisp apple juice", keys: ["honeycrisp"], profile: p(0, 13.8, 0.7) },
   // Mixers and others.
   { name: "soda water", keys: ["soda water", "club soda", "soda", "seltzer", "sparkling water"], profile: p(0) },
-  { name: "tonic water", keys: ["tonic water", "tonic"], profile: p(0, 9, 0.4) },
-  { name: "ginger beer", keys: ["ginger beer"], profile: p(0, 10, 0.3) },
-  { name: "cola", keys: ["cola", "coke"], profile: p(0, 10.6, 0.1) },
-  { name: "water", keys: ["water"], profile: p(0) },
+  { name: "tonic water", keys: ["tonic water", "tonic", "schweppes"], profile: p(0, 9) },
+  { name: "Fever-Tree tonic", keys: ["fever-tree", "fever tree"], profile: p(0, 8) },
+  { name: "water", keys: ["water"], profile: p(0), generic: true },
+  { name: "coconut water", keys: ["coconut water"], profile: p(0, 6) },
+  { name: "espresso", keys: ["espresso", "cold brew"], profile: p(0, 0, 1.5) },
   { name: "egg white", keys: ["egg white", "aquafaba"], profile: p(0) },
-  { name: "cream", keys: ["cream", "heavy cream"], profile: p(0, 3) },
+  { name: "cream", keys: ["cream", "heavy cream"], profile: p(0) },
 ];
 
+// "Bonded", "100 proof", "bottled in bond": a spirit at 50%.
+const HUNDRED_PROOF = /\b(100[ -]?proof|bonded|bottled[ -]in[ -]bond|bib)\b/;
+
 const SYRUP_1_1 = TYPICAL.find((e) => e.name === "simple syrup (1:1)")!;
-const SYRUP_2_1 = TYPICAL.find((e) => e.name === "rich syrup (2:1)")!;
+const SYRUP_2_1 = TYPICAL.find((e) => e.name === "rich simple syrup (2:1)")!;
 
 function normalizeName(name: string): string {
   return String(name || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
@@ -208,7 +237,10 @@ export function typicalProfile(name: string): { matched: string; profile: DrinkP
     }
   }
   if (!best && /\bsyrup\b/.test(n)) best = { entry: /\brich\b|2:1/.test(n) ? SYRUP_2_1 : SYRUP_1_1, key: "syrup" };
-  return best ? { matched: best.entry.name, profile: best.entry.profile } : null;
+  if (!best) return null;
+  const { profile } = best.entry;
+  if (profile.abv === 40 && profile.sugar === 0 && HUNDRED_PROOF.test(n)) return { matched: `${best.entry.name} (100 proof)`, profile: { ...profile, abv: 50 } };
+  return { matched: best.entry.name, profile };
 }
 
 // ── Amounts ──
