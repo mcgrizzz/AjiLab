@@ -82,6 +82,8 @@ export {
   setRecipeIcon,
 } from "./store/folders.ts";
 export type { FolderRecord } from "./store/folders.ts";
+export { BarError, listBar, loadBar, saveBarIngredient, deleteBarIngredient } from "./store/bar.ts";
+export type { BarIngredient } from "./store/bar.ts";
 
 function nowIso(): string {
   return new Date().toISOString();

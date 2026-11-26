@@ -36,7 +36,6 @@ Object.assign(RecipeView, {
             </div>
             ${servings ? `<span class="text-muted" style="font-size:0.8rem">Serves ${escHtml(servings)}</span>` : ''}
           </div>
-          ${parsed.drink ? this.drinkUnitControlHtml() : ''}
           <div id="unit-control">${this.unitControlHtml()}</div>
           ${ingredientToggle}
           <div id="ing-list">${CL.renderIngredientSummary(parsed.ingredient_summary, this.scale, {
@@ -72,6 +71,22 @@ Object.assign(RecipeView, {
         <div id="steps-list">${CL.renderSteps(parsed.steps, this.scale, parsed.metadata, this.showAmounts, this.stepRenderOptions())}</div>
       </div>` : '';
 
+    const photosHtml = version?.is_draft && !this.images.length ? '' : `
+      <div class="media-strip-card">
+        <div class="media-strip-head">
+          <div>
+            <div class="section-head notes-head">${escHtml(photosLabel)}</div>
+            ${this.images.length ? `<div class="media-strip-meta">${this.images.length} photo${this.images.length === 1 ? '' : 's'}</div>` : ''}
+          </div>
+          ${this.images.length ? `<div class="media-strip-actions">
+            <button class="btn btn-sm btn-ghost" id="photos-toggle" aria-expanded="${this.photosExpanded}" onclick="RecipeView.togglePhotosExpanded()">${this.photosToggleLabel()}</button>
+          </div>` : ''}
+        </div>
+        <div id="img-section"></div>
+      </div>`;
+    // A cocktail is its spec: its own sheet (drinks.js), not the recipe layout.
+    if (parsed.drink) return `<div id="drink-sheet-slot">${this.drinkSheetHtml()}</div>${photosHtml}`;
+
     return `
       <div id="recipe-numbers">${this.recipeNumbersHtml()}</div>
       ${notes ? `
@@ -91,19 +106,7 @@ Object.assign(RecipeView, {
         <div class="empty-state" style="padding:32px 0">
           <p>This version is empty. <button class="btn btn-sm" onclick="RecipeView.setTab('editor')">Open Editor →</button></p>
         </div>` : ''}
-      ${version?.is_draft && !this.images.length ? '' : `
-      <div class="media-strip-card">
-        <div class="media-strip-head">
-          <div>
-            <div class="section-head notes-head">${escHtml(photosLabel)}</div>
-            ${this.images.length ? `<div class="media-strip-meta">${this.images.length} photo${this.images.length === 1 ? '' : 's'}</div>` : ''}
-          </div>
-          ${this.images.length ? `<div class="media-strip-actions">
-            <button class="btn btn-sm btn-ghost" id="photos-toggle" aria-expanded="${this.photosExpanded}" onclick="RecipeView.togglePhotosExpanded()">${this.photosToggleLabel()}</button>
-          </div>` : ''}
-        </div>
-        <div id="img-section"></div>
-      </div>`}`;
+      ${photosHtml}`;
   },
 
   renderHeaderThumbnail() {
@@ -256,6 +259,10 @@ Object.assign(RecipeView, {
   rerenderAmounts() {
     this.closeQtyPopover();
     if (!this.parsed) return;
+    if (this.parsed.drink && document.getElementById('drink-sheet-slot')) {
+      this.refreshDrinkSheet();
+      return;
+    }
     const ingList = document.getElementById('ing-list');
     if (ingList) {
       ingList.innerHTML = CL.renderIngredientSummary(this.parsed.ingredient_summary, this.scale, {
@@ -272,36 +279,53 @@ Object.assign(RecipeView, {
     if (unitControl) unitControl.innerHTML = this.unitControlHtml();
   },
 
-  // The metric chips, and for a cocktail its spec card.
   recipeNumbersHtml() {
-    const parsed = this.parsed;
-    return `${CL.renderMetrics(parsed?.metrics)}${parsed?.drink ? Drinks.specCardHtml(parsed.drink) : ''}`;
+    return CL.renderMetrics(this.parsed?.metrics);
   },
 
   // ── Cocktails ──
-  // Jigger amounts in oz or ml, kept on this device (Units.drinkUnit).
-  drinkUnitControlHtml() {
+  // The sheet (drinks.js) with this page's controls: how many drinks, oz or
+  // ml (kept on this device, Units.drinkUnit), and the notes.
+  drinkSheetHtml() {
+    const parsed = this.parsed;
+    const version = this.activeVersion;
+    const notes = normalizeNotes(parsed?.metadata?.notes || parsed?.metadata?.Notes || version?.notes || '');
+    const notesFixed = version?.kind === 'test' && version.locked;
     const unit = Units.drinkUnit();
-    const button = (u, label) => `<button type="button" class="scale-btn${unit === u ? ' active' : ''}" aria-pressed="${unit === u}" onclick="RecipeView.setDrinkUnit('${u}')">${label}</button>`;
-    return `<div class="scale-control drink-unit-control" role="group" aria-label="Amounts in">
-      <span class="scale-label">Amounts in:</span>
-      <div class="scale-btns">${button('oz', 'oz')}${button('ml', 'ml')}</div>
-    </div>`;
+    const seg = (label, items) => `<div class="drink-seg" role="group" aria-label="${label}"><span class="drink-seg-label">${label}</span>${items}</div>`;
+    const counts = [1, 2, 4, 8].map((n) => `<button type="button" aria-pressed="${this.scale === n}" onclick="RecipeView.setScale(${n})">${n}</button>`).join('');
+    const custom = [1, 2, 4, 8].includes(this.scale) ? '' : `<button type="button" aria-pressed="true" onclick="RecipeView.setScale(1)" title="Back to 1">${escHtml(roundScale(this.scale))}</button>`;
+    const units = ['oz', 'ml'].map((u) => `<button type="button" aria-pressed="${unit === u}" onclick="RecipeView.setDrinkUnit('${u}')">${u}</button>`).join('');
+    const controls = `<div class="drink-controls">${seg('Drinks', counts + custom)}${seg('Amounts in', units)}
+      ${!notes && !notesFixed ? '<button type="button" class="link-btn drink-add-notes" onclick="RecipeView.openNotesModal()">Add notes</button>' : ''}</div>`;
+    const notesHtml = notes ? `<div class="drink-notes">
+      <div class="drink-notes-text">${formatMultilineText(notes)}</div>
+      ${notesFixed ? '' : '<button type="button" class="link-btn" onclick="RecipeView.openNotesModal()">Edit notes</button>'}
+    </div>` : '';
+    Drinks.setOnFiguresSaved(async () => {
+      await this.loadParsed();
+      this.refreshDrinkSheet();
+    });
+    return Drinks.sheetHtml(parsed, {
+      scale: this.scale,
+      unitView: this.unitView(),
+      editable: true,
+      steps: this.stepRenderOptions(),
+      controls,
+      notesHtml,
+    });
+  },
+
+  refreshDrinkSheet() {
+    const slot = document.getElementById('drink-sheet-slot');
+    if (!slot || !this.parsed?.drink) return;
+    slot.innerHTML = this.drinkSheetHtml();
+    this.loadDrinkBalance();
   },
 
   setDrinkUnit(unit) {
     Units.setDrinkUnit(unit);
-    document.querySelectorAll('.drink-unit-control .scale-btn').forEach((b) => {
-      const on = b.textContent.trim() === unit;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
     this.rerenderAmounts();
-    const numbers = document.getElementById('recipe-numbers');
-    if (numbers) {
-      numbers.innerHTML = this.recipeNumbersHtml();
-      this.loadDrinkBalance();
-    }
   },
 
   // Sugar against acid for the sheet on screen, then with the current

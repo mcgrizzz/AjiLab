@@ -584,3 +584,12 @@
   font-size: 0.75rem;
   color: var(--ink3);
 }
+
+/* A cocktail's cook: how it's served and its numbers as made. */
+.cook-drink-head {
+  margin-bottom: 12px;
+}
+
+.cook-drink-head .drink-garnish {
+  margin-top: 0;
+}

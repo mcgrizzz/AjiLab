@@ -427,12 +427,22 @@ const CookView = {
   sheetHtml() {
     const parsed = this.parsed;
     const multi = this.sections.length > 1;
-    const ingredients = this.sections.some((s) => s.rows.length)
-      ? `<div class="section-head">Ingredients</div>${this.sections.filter((section) => section.rows.length).map((section) => `
+    // A cocktail: how it's served and its numbers as cooked, in place of the
+    // chips, and the garnish said once rather than listed without an amount.
+    const drink = parsed.drink;
+    const garnish = new Set((drink?.ingredients || []).filter((i) => i.garnish).map((i) => i.name.toLowerCase()));
+    const rowsOf = (section) => section.rows.filter((row) => !(garnish.has(row.name.toLowerCase()) && !row.field));
+    const ingredients = this.sections.some((s) => rowsOf(s).length)
+      ? `<div class="section-head">Ingredients</div>${this.sections.filter((section) => rowsOf(section).length).map((section) => `
           ${multi && section.name ? `<div class="cook-ing-section">${escHtml(section.name)}</div>` : ''}
-          <ul class="cook-ing-list">${section.rows.map((row) => this.rowHtml(row)).join('')}</ul>`).join('')}`
+          <ul class="cook-ing-list">${rowsOf(section).map((row) => this.rowHtml(row)).join('')}</ul>`).join('')}`
       : '';
-    return `${CL.renderMetrics(parsed.metrics)}
+    const top = drink ? `<div class="cook-drink-head">
+        ${Drinks.serviceSentence(drink) ? `<p class="drink-service">${escHtml(Drinks.serviceSentence(drink))}</p>` : ''}
+        ${Drinks.garnishText(drink) ? `<p class="drink-garnish"><span class="drink-garnish-label">Garnish</span> ${escHtml(Drinks.garnishText(drink))}</p>` : ''}
+        ${Drinks.numbersSentence(drink) ? `<p class="drink-card-numbers">As made: ${escHtml(Drinks.numbersSentence(drink))}</p>` : ''}
+      </div>` : CL.renderMetrics(parsed.metrics);
+    return `${top}
       ${ingredients}
       ${parsed.steps?.length ? `<div class="section-head mt16">Steps</div><ol class="cook-steps">${this.stepsHtml()}</ol>` : ''}`;
   },

@@ -644,44 +644,130 @@
   color: var(--ink2);
 }
 
-/* A cocktail's spec fields (views-recipe-editor.js syncDrinkFields). */
-.drink-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 6px 12px;
-  padding: 6px 16px 8px;
+/* A cocktail's spec form (views-recipe-editor.js renderDrinkForm): how it's
+   served, then the pour list as rows, over the text. */
+.drink-form {
+  padding: 14px 16px 12px;
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
-.drink-fields[hidden] {
+.drink-form[hidden] {
   display: none;
 }
 
-.drink-fields-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink3);
-  font-weight: 600;
-  align-self: center;
+.drink-form-serve {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 12px;
 }
 
-.drink-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.drink-form-field {
+  display: grid;
+  gap: 3px;
   min-width: 0;
 }
 
-.drink-field-name {
-  font-size: 0.75rem;
+.drink-form-label {
+  font-size: 0.8rem;
   color: var(--ink2);
 }
 
-.drink-field .field-input {
-  width: 10.5em;
+.drink-form-field .field-input {
+  width: 11em;
   max-width: 100%;
-  padding: 4px 8px;
-  font-size: 0.88rem;
+  padding: 5px 8px;
+  font-size: 0.9rem;
+}
+
+.drink-form-pour {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drink-form-pour,
+.drink-form-add {
+  max-width: 900px;
+}
+
+.drink-form-row,
+.drink-form-add {
+  display: grid;
+  grid-template-columns: 3.4em 4.5em 7em minmax(8em, 1fr) minmax(6em, 0.8fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.drink-form-add {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border2);
+}
+
+.drink-form-row .field-input,
+.drink-form-add .field-input {
+  padding: 5px 8px;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+
+.drink-form-qty {
+  text-align: right;
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.drink-form-move {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.icon-btn {
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  border-color: var(--border2);
+  color: var(--ink);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.drink-form-remove:hover:not(:disabled) {
+  color: var(--danger-text);
+}
+
+.drink-form-hint {
+  font-size: 0.8rem;
+  color: var(--ink3);
+  margin: 10px 0 0;
+}
+
+@media (max-width: 700px) {
+  .drink-form-row,
+  .drink-form-add {
+    grid-template-columns: 4em 5.5em minmax(0, 1fr) auto;
+  }
+
+  .drink-form-move {
+    display: none;
+  }
+
+  .drink-form-note {
+    grid-column: 1 / -2;
+  }
 }

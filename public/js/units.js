@@ -284,7 +284,12 @@ const Units = (() => {
     const fromChoice = choice && UNITS[choice]?.category === 'volume' ? choice : null;
     const target = fromChoice || (JIGGER.has(def.key) ? (view.drink === 'ml' ? 'ml' : 'fl oz') : def.key);
     const written = String(unit).trim();
-    if (target === def.key && scale === 1) return null;
+    // As written, except ounces read as a jigger does: ½ for 1/2.
+    if (target === def.key && scale === 1) {
+      if (def.key !== 'fl oz' || nums.length !== 1) return null;
+      const qty = drinkNumber(nums[0], 'fl oz', false);
+      return { qty, unit: written, text: `${qty} ${written}`, unitKey: def.key, converted: false };
+    }
     const values = nums.map((n) => (n * scale * def.factor) / UNITS[target].factor);
     const converted = target !== def.key;
     const qty = values.map((v) => (target === 'fl oz' || target === 'ml' ? drinkNumber(v, target, converted) : formatNumber(v, target))).join('-');

@@ -35,6 +35,10 @@ import {
   AdoptConflictError,
   TestFixedError,
   FolderError,
+  BarError,
+  listBar,
+  saveBarIngredient,
+  deleteBarIngredient,
   listFolders,
   createFolder,
   updateFolder,
@@ -882,6 +886,26 @@ api.delete("/recipes/:slug/thumbnail", async (c) => {
   if (!recipe) return c.json({ error: "not found" }, 404);
   return c.json(await setRecipeThumbnail(recipe.slug, null));
 });
+
+// ── Your bar: figures for cocktail ingredients ───────────────────────────────
+// By ingredient name. A cocktail's numbers use them before the built-in table.
+async function barAction(c: any, run: () => Promise<unknown>) {
+  try {
+    return c.json(await run());
+  } catch (e) {
+    if (e instanceof BarError) return c.json({ error: e.message }, e.status);
+    throw e;
+  }
+}
+api.get("/bar", async (c) => c.json(await listBar()));
+api.put("/bar/:name", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  return barAction(c, () => saveBarIngredient(c.req.param("name"), body));
+});
+api.delete("/bar/:name", async (c) => barAction(c, async () => {
+  await deleteBarIngredient(c.req.param("name"));
+  return { ok: true };
+}));
 
 // ── Folders ──────────────────────────────────────────────────────────────────
 // Recipe-level, so not branch routes. A recipe's own folders and icon are set

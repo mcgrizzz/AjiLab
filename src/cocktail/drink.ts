@@ -31,6 +31,12 @@ export interface DrinkIngredient {
   // The table entry it matched ("rye", "lemon juice"), or null.
   matched: string | null;
   profile: DrinkProfile | null;
+  // Where the profile came from: figures you entered for this name, or the
+  // built-in table.
+  source: "yours" | "table" | null;
+  // No amount, and named in the garnish line (or a garnish word: twist,
+  // wheel, peel…): shown as the garnish, not in the pour list.
+  garnish: boolean;
 }
 
 export interface DrinkNumbers {
@@ -50,6 +56,7 @@ export interface DrinkSpec {
   method_key: DrinkMethodKey | null;
   glass: string | null;
   glass_key: string | null;
+  glass_label: string | null; // the known glass's name ("rocks glass")
   glass_ml: number | null;    // about how much the glass holds
   glass_up: boolean;          // served without ice (coupe, Nick & Nora, …)
   ice: string | null;
@@ -61,6 +68,8 @@ export interface DrinkSpec {
   high: DrinkNumbers | null;
   // "8 : 3 : 3" by name, from the measured (jigger) ingredients.
   ratio: Array<{ name: string; parts: number }>;
+  // Ingredients counted as volume only: neither you nor the table know them.
+  unknown: string[];
   // Over a glass served up's capacity (90%), or over any glass's.
   overfull: boolean;
 }
@@ -225,9 +234,27 @@ function hasWords(name: string, key: string): boolean {
   return new RegExp(`(^|[^\\p{L}])${escaped}($|[^\\p{L}])`, "u").test(name);
 }
 
-export function typicalProfile(name: string): { matched: string; profile: DrinkProfile } | null {
+// ── Your own figures ──
+// Entered on the page for an ingredient the table doesn't know (or to
+// correct it), kept in the bar_ingredients table (src/store/bar.ts), which
+// loads them here at boot and after each change. They win over the table,
+// matched on the whole name.
+const yours = new Map<string, { name: string; profile: DrinkProfile }>();
+
+export function barKey(name: string): string {
+  return normalizeName(name);
+}
+
+export function setBarProfiles(rows: Array<{ name: string; abv: number; sugar: number; acid: number }>): void {
+  yours.clear();
+  for (const row of rows) yours.set(barKey(row.name), { name: row.name, profile: p(row.abv, row.sugar, row.acid) });
+}
+
+export function typicalProfile(name: string): { matched: string; profile: DrinkProfile; source: "yours" | "table" } | null {
   const n = normalizeName(name);
   if (!n) return null;
+  const own = yours.get(n);
+  if (own) return { matched: own.name, profile: own.profile, source: "yours" };
   const rank = (m: { entry: TypicalEntry; key: string }) => (m.entry.first ? 2000 : 0) + (m.entry.generic ? 0 : 1000) + m.key.length;
   let best: { entry: TypicalEntry; key: string } | null = null;
   for (const entry of TYPICAL) {
@@ -239,8 +266,8 @@ export function typicalProfile(name: string): { matched: string; profile: DrinkP
   if (!best && /\bsyrup\b/.test(n)) best = { entry: /\brich\b|2:1/.test(n) ? SYRUP_2_1 : SYRUP_1_1, key: "syrup" };
   if (!best) return null;
   const { profile } = best.entry;
-  if (profile.abv === 40 && profile.sugar === 0 && HUNDRED_PROOF.test(n)) return { matched: `${best.entry.name} (100 proof)`, profile: { ...profile, abv: 50 } };
-  return { matched: best.entry.name, profile };
+  if (profile.abv === 40 && profile.sugar === 0 && HUNDRED_PROOF.test(n)) return { matched: `${best.entry.name} (100 proof)`, profile: { ...profile, abv: 50 }, source: "table" };
+  return { matched: best.entry.name, profile, source: "table" };
 }
 
 // ── Amounts ──
@@ -296,7 +323,7 @@ function readAmount(ing: ParsedIngredient): { nums: [number, number] | null; uni
 
 function drinkIngredient(ing: ParsedIngredient): DrinkIngredient {
   const typical = typicalProfile(ing.name);
-  const base = { name: ing.name, matched: typical?.matched ?? null, profile: typical?.profile ?? null };
+  const base = { name: ing.name, matched: typical?.matched ?? null, profile: typical?.profile ?? null, source: typical?.source ?? null, garnish: false };
   const { nums, unit } = readAmount(ing);
   if (RINSE.has(unit)) return { ...base, ml: [0, 0], measure: "rinse" };
   if (TOP.has(unit) || (!nums && TOP.has(normalizeName(String(ing.quantity ?? ""))))) return { ...base, ml: null, measure: "top" };
@@ -378,6 +405,16 @@ function findKnown<T extends { key: string; aliases: string[] }>(list: T[], valu
     || null;
 }
 
+// A garnish: named in the garnish line, or, with none, called a twist,
+// wheel, peel and so on.
+const GARNISH_WORDS = /\b(twist|wheel|wedge|peel|zest|sprig|leaf|leaves|slice|cherry|cherries|olive|olives|onion|swath|expressed)\b/;
+function isGarnish(name: string, garnishLine: string): boolean {
+  const n = normalizeName(name);
+  if (!n) return false;
+  if (garnishLine) return garnishLine.includes(n) || n.includes(garnishLine);
+  return GARNISH_WORDS.test(n);
+}
+
 export function isCocktail(metadata: Record<string, string> | null | undefined): boolean {
   return normalizeName(metadata?.type || metadata?.Type || "") === "cocktail";
 }
@@ -417,9 +454,11 @@ export function drinkSpec(
   const glassKnown = findKnown(DRINK_GLASSES, glass);
   const iceKnown = findKnown(DRINK_ICES, ice);
   // Optional ingredients are left out of the numbers: the drink as specced.
+  const garnishLine = normalizeName(field("garnish") || "");
   const ingredients = pourOrder(flat, steps)
     .map((ing) => ({ ing, drink: drinkIngredient(ing) }))
-    .map(({ ing, drink }) => (ing.optional ? { ...drink, ml: null, measure: "none" as const } : drink));
+    .map(({ ing, drink }) => (ing.optional ? { ...drink, ml: null, measure: "none" as const } : drink))
+    .map((drink) => (drink.measure === "none" && isGarnish(drink.name, garnishLine) ? { ...drink, garnish: true } : drink));
   const methodKey = methodKnown?.key ?? null;
   const low = numbersAt(ingredients, 0, methodKey);
   const high = numbersAt(ingredients, 1, methodKey);
@@ -431,6 +470,7 @@ export function drinkSpec(
     method_key: methodKey,
     glass,
     glass_key: glassKnown?.key ?? null,
+    glass_label: glassKnown?.label ?? null,
     glass_ml: glassMl,
     glass_up: glassKnown?.up ?? false,
     ice,
@@ -440,6 +480,7 @@ export function drinkSpec(
     low,
     high,
     ratio: ratioOf(ingredients),
+    unknown: ingredients.filter((i) => i.ml && i.ml[1] > 0 && !i.profile).map((i) => i.name),
     overfull,
   };
 }

@@ -17,6 +17,9 @@ Content type: `application/json` for everything except image uploads (multipart)
 | `GET` | `/recipes/:slug` | Full recipe with all branches, versions, draft, and counts |
 | `PUT` | `/recipes/:slug` | Update any of: `title` (the slug regenerates if needed), `icon` (one emoji, `lucide:<name>`, or `''` for none; 400 otherwise), `folder_ids` (exactly the folders it's in; 404 on an unknown one). Returns `{ ok, slug, icon?, folder_ids? }` |
 | `DELETE` | `/recipes/:slug` | Delete recipe (cascades to branches, entries, images, cook logs) |
+| `GET` | `/bar` | Your figures for cocktail ingredients: `[{ name, abv, sugar, acid, updated_at }]` (ABV %, sugar and acid in g per 100 ml) |
+| `PUT` | `/bar/:name` | Save figures for an ingredient name. Body: `{ abv?, sugar?, acid? }` (empty is 0). Every cocktail with an ingredient of that name (whole name, any case) uses them before the built-in table. 400 on a figure out of range |
+| `DELETE` | `/bar/:name` | Go back to the table's figures for that name. 404 when none were saved |
 | `GET` | `/cocktail/vocabulary` | The methods, glasses and ice the cocktail maths knows: `{ methods, glasses, ices }`, each a list of labels. The Editor offers them; other words are allowed |
 | `POST` | `/parse` | Parse Cooklang that isn't a recipe yet (an import, before it's created). Body: `{ cooklang_text }`. Returns the parsed recipe, with `error` if it couldn't be read |
 
@@ -88,7 +91,7 @@ Versions are immutable-ish snapshots. They have a non-null `version_string` and 
 
 ### Cocktails in parsed recipes
 
-A recipe whose frontmatter says `type: cocktail` parses with `drink`: its `method`, `glass`, `ice` and `garnish` as written, with `method_key`, `glass_key` (and `glass_ml`, `glass_up`), `ice_key` when they're words AjiLab knows; `ingredients` in pour order, each with its amount in ml (`ml: [low, high]` or null), how it was measured (`volume`, `small`, `rinse`, `top`, `count`, `none`) and the typical values it matched (`matched`, `profile: { abv, sugar, acid }`); `low` and `high` numbers (volume, ABV, sugar and acid before and after dilution, and `dilution`, null for methods without an estimate); `ratio`; and `overfull`. Its numbers are also in `metrics` (Volume, ABV, Sugar, Acid, Dilution), each marked `drink`, so the compare's `metric_changes` carry them too, with `drink` set. A metric of the recipe's own with the same name wins. The ingredient list (`ingredient_summary.flat`) is in pour order.
+A recipe whose frontmatter says `type: cocktail` parses with `drink`: its `method`, `glass`, `ice` and `garnish` as written, with `method_key`, `glass_key` (and `glass_ml`, `glass_up`), `ice_key` when they're words AjiLab knows; `glass_label` (the known glass's name); `ingredients` in pour order, each with its amount in ml (`ml: [low, high]` or null), how it was measured (`volume`, `small`, `rinse`, `top`, `count`, `none`), the figures it used (`matched`, `profile: { abv, sugar, acid }`, `source`: `yours` or `table`) and `garnish`; `unknown` (names counted as volume only); `low` and `high` numbers (volume, ABV, sugar and acid before and after dilution, and `dilution`, null for methods without an estimate); `ratio`; and `overfull`. Its numbers are also in `metrics` (Volume, ABV, Sugar, Acid, Dilution), each marked `drink`, so the compare's `metric_changes` carry them too, with `drink` set. A metric of the recipe's own with the same name wins. The ingredient list (`ingredient_summary.flat`) is in pour order.
 
 A print's `display` may carry `drink: "oz" | "ml"`: how a cocktail's jigger amounts were shown.
 

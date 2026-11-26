@@ -4,6 +4,7 @@ import { etag } from "hono/etag";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { applySchema } from "./db.ts";
+import { loadBar } from "./recipe-store.ts";
 import api from "./routes.ts";
 
 const app = new Hono();
@@ -31,6 +32,7 @@ app.get("*", async (c, next) => (/\.(?:css|m?js|map|json|webmanifest|png|jpe?g|g
 app.get("*", serveStatic({ path: "./public/index.html" }));
 
 await applySchema();
+await loadBar();
 
 console.log(`\n🍳 AjiLab running at http://localhost:${PORT}\n`);
 serve({ fetch: app.fetch, port: PORT });

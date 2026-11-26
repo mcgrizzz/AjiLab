@@ -1244,114 +1244,305 @@ button.ing-qty {
 .settings-folders .settings-folder-list { align-self: stretch; }
 .settings-folders-empty { margin: 0; font-size: 0.85rem; }
 
-/* ── Cocktails: the spec card (drinks.js) ── */
-.drink-card {
+/* ── Cocktails: the sheet (drinks.js) ──
+   A drink is its spec. One panel: the pour list is the thing you read (a
+   serif jigger column, amounts against a measuring rule); the finished
+   drink's numbers sit beside it, quiet. */
+.drink-sheet {
+  display: grid;
+  gap: 24px 32px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r2);
-  padding: 16px;
+  padding: 22px 24px 24px;
   margin-bottom: 16px;
-  display: grid;
-  gap: 8px 24px;
 }
 
-/* The chart beside the spec when there's room. */
-@media (min-width: 760px) {
-  .drink-card:has(.drink-chart) {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+/* Side by side when the sheet itself has room (the page, or the Editor's
+   half-width preview), not by the window's width. */
+.drink-sheet-wrap {
+  container-type: inline-size;
+}
+
+.drink-side {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+@container (min-width: 760px) {
+  .drink-sheet {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .drink-side {
+    border-top: 0;
+    padding-top: 0;
+    border-left: 1px solid var(--border);
+    padding-left: 28px;
   }
 }
 
-.drink-card .section-head {
-  padding-top: 0;
+@media (max-width: 600px) {
+  .drink-sheet {
+    padding: 16px;
+  }
 }
 
-.drink-card-main {
+.drink-spec {
   min-width: 0;
 }
 
-.drink-facts {
+.drink-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 24px;
-  margin: 4px 0 12px;
-}
-
-.drink-fact dt,
-.drink-fact-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink3);
-  font-weight: 600;
-}
-
-.drink-fact dd {
-  margin: 2px 0 0;
-  font-size: 0.95rem;
-  color: var(--ink);
-}
-
-.drink-fact-hint {
-  color: var(--ink3);
-  font-size: 0.75rem;
-  cursor: help;
-}
-
-.drink-ratio {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px 10px;
-  margin: 0 0 10px;
-}
-
-.drink-ratio-part {
-  display: inline-flex;
-  flex-direction: column;
   align-items: center;
-  max-width: 9em;
-  text-align: center;
+  gap: 10px 16px;
+  margin-bottom: 18px;
 }
 
-.drink-ratio-n {
+.drink-seg {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.drink-seg-label {
+  font-size: 0.8rem;
+  color: var(--ink3);
+  padding: 0 8px 0 10px;
+}
+
+.drink-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 0.85rem;
+  min-width: 2.2em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.drink-seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+.drink-seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.drink-add-notes {
+  font-size: 0.85rem;
+}
+
+.drink-service {
   font-family: var(--font-serif);
-  font-size: 1.5rem;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--ink2);
+  margin: 0 0 12px;
+}
+
+.drink-service-empty {
+  font-size: 1rem;
+  color: var(--ink3);
+}
+
+.pour-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+}
+
+.pour-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 0 8px;
+}
+
+.pour-qty {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
   line-height: 1.1;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+  min-width: 1.6ch;
+  padding-right: 6px;
 }
 
-.drink-ratio-colon {
+/* The measuring rule: units on one side, what's poured on the other. */
+.pour-unit {
+  font-size: 0.9rem;
+  color: var(--qty-ink);
+  padding-right: 14px;
+  border-right: 1px solid var(--border2);
+  min-height: 1.2em;
+}
+
+.pour-name {
+  font-size: 1.05rem;
+  color: var(--ink);
+  padding-left: 14px;
+  min-width: 0;
+}
+
+.pour-note {
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--ink3);
+}
+
+.pour-meta {
+  font-size: 0.85rem;
+  color: var(--ink3);
+}
+
+.pour-unknown {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--gold-ink);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pour-unknown-text {
+  font-size: 0.8rem;
+  color: var(--gold-ink);
+  margin-left: 6px;
+}
+
+.drink-garnish {
   font-family: var(--font-serif);
-  font-size: 1.5rem;
-  line-height: 1.1;
-  color: var(--ink3);
+  font-size: 1.05rem;
+  color: var(--ink);
+  margin: 14px 0 0;
 }
 
-.drink-ratio-name {
-  font-size: 0.75rem;
+.drink-garnish-label {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
   color: var(--ink3);
+  margin-right: 6px;
 }
 
-.drink-volume {
+.drink-method {
+  margin-top: 16px;
+  color: var(--ink2);
+}
+
+.drink-method .step-list {
+  margin: 0;
+}
+
+.drink-notes {
+  margin-top: 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--gold);
+  font-size: 0.92rem;
+  color: var(--ink2);
+}
+
+.drink-notes-text {
+  line-height: 1.6;
+}
+
+.drink-sheet .drink-side {
+  min-width: 0;
+}
+
+.drink-side-title {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 2px 0 8px;
+}
+
+.drink-numbers {
+  margin: 0;
+}
+
+.drink-number {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.drink-number dt {
   font-size: 0.9rem;
   color: var(--ink2);
-  margin: 0 0 10px;
 }
 
+.drink-number dd {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  color: var(--ink);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+
+.drink-number-unit {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--ink3);
+}
+
+/* The method reads as prose: the pour list already names everything. */
+.drink-method .s-ingredient,
+.drink-method .s-cookware {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-weight: inherit;
+}
+
+/* Without a chip's padding, punctuation after a name sits where it falls. */
+.drink-method .s-punct {
+  margin-left: 0;
+}
+
+.drink-before,
+.drink-fits,
+.drink-numbers-empty {
+  font-size: 0.85rem;
+  color: var(--ink2);
+  margin: 8px 0 0;
+}
+
+.drink-partial,
 .drink-warn {
+  font-size: 0.85rem;
   color: var(--gold-ink);
-  font-weight: 600;
+  margin: 8px 0 0;
 }
 
-.drink-empty {
-  font-size: 0.9rem;
+.drink-balance {
+  margin-top: 16px;
 }
 
 .drink-chart {
   margin: 0;
-  max-width: 420px;
 }
 
 .drink-chart svg {
@@ -1362,11 +1553,8 @@ button.ing-qty {
 }
 
 .drink-chart-title {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink3);
-  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--ink2);
   margin-bottom: 4px;
 }
 
@@ -1418,10 +1606,8 @@ button.ing-qty {
   stroke-width: 3;
 }
 
-.drink-chart-note {
-  font-size: 0.8rem;
-  color: var(--ink3);
-  margin: 2px 0 0;
+.drink-sources {
+  margin-top: 14px;
 }
 
 .drink-sources summary {
@@ -1432,43 +1618,91 @@ button.ing-qty {
 
 .drink-sources-table {
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   margin: 8px 0;
+  width: 100%;
 }
 
 .drink-sources-table th,
 .drink-sources-table td {
   text-align: left;
   vertical-align: top;
-  padding: 3px 12px 3px 0;
+  padding: 4px 8px 4px 0;
   border-bottom: 1px solid var(--border);
 }
 
 .drink-sources-table th {
   font-weight: 600;
   color: var(--ink);
-  white-space: nowrap;
 }
 
 .drink-sources-table td {
   color: var(--ink2);
 }
 
-.drink-sources-note {
+.drink-sources-table .link-btn {
   font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.drink-sources-note {
+  font-size: 0.78rem;
   color: var(--ink3);
   margin: 0;
 }
 
-.drink-unit-control {
-  margin-top: 6px;
+.drink-card-numbers {
+  font-size: 0.82rem;
+  color: var(--ink2);
+  margin: 8px 0 0;
 }
 
 .drink-spec-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-size: 0.9rem;
+  font-family: var(--font-serif);
+  font-size: 1rem;
   color: var(--ink2);
-  margin: 4px 0 8px;
+  margin: 4px 0 10px;
+}
+
+/* Figures for an ingredient (Drinks.editFigures). */
+.figure-intro {
+  font-size: 0.88rem;
+  color: var(--ink2);
+  margin: 6px 0 12px;
+}
+
+.figure-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.figure-field {
+  display: grid;
+  gap: 4px;
+}
+
+.figure-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.figure-input .field-input {
+  width: 7em;
+}
+
+.figure-unit {
+  font-size: 0.85rem;
+  color: var(--ink3);
+}
+
+.figure-error {
+  min-height: 1.2em;
+  font-size: 0.85rem;
+  color: var(--danger-ink);
+  margin: 8px 0 0;
+}
+
+.modal-actions-spacer {
+  flex: 1;
 }

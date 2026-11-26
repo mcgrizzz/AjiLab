@@ -150,12 +150,19 @@ const PrintView = {
             ${isDraft ? '' : printAction}
           </div>
           ${isDraft ? printAction : ''}
+          ${parsed.drink ? `
+          <article class="print-sheet print-card">
+          <h1 class="print-title">${escHtml(recipe.title)}</h1>
+          <div class="print-meta">${meta.map((m) => `<span>${escHtml(m)}</span>`).join('<span aria-hidden="true">·</span>')}</div>
+          ${Drinks.cardHtml(parsed, { scale, unitView, temperatureUnit: RecipeView.temperatureUnit })}
+          ${notes ? `<div class="print-notes-block"><div class="notes-box print-notes">${formatMultilineText(notes)}</div></div>` : ''}
+          ${footer ? `<div class="print-footer">${escHtml(footer)}</div>` : ''}
+          </article>` : `
           <article class="print-sheet">
           ${images[0] ? `<img class="print-hero-img" src="/api/images/${images[0].id}" alt="${escHtml(recipe.title)}" />` : ''}
           <h1 class="print-title">${escHtml(recipe.title)}</h1>
           <div class="print-meta">${meta.map((m) => `<span>${escHtml(m)}</span>`).join('<span aria-hidden="true">·</span>')}</div>
           ${servings ? `<div class="print-servings">Serves ${escHtml(servings)}</div>` : ''}
-          ${Drinks.specLineHtml(parsed.drink)}
           ${CL.renderMetrics(parsed.metrics)}
           ${parsed.ingredients?.length ? `<div class="section-head">Ingredients</div>${CL.renderIngredientSummary(parsed.ingredient_summary, scale, { mode: ingredientSummaryMode, units: unitView, temperatureUnit: RecipeView.temperatureUnit })}` : ''}
           ${parsed.steps?.length ? `<div class="section-head mt16">Steps</div>${CL.renderSteps(parsed.steps, scale, parsed.metadata, true, {
@@ -164,7 +171,7 @@ const PrintView = {
           })}` : ''}
           ${notes ? `<div class="print-notes-block"><div class="section-head mt16 print-notes-title">Notes</div><div class="notes-box print-notes">${formatMultilineText(notes)}</div></div>` : ''}
           ${footer ? `<div class="print-footer">${escHtml(footer)}</div>` : ''}
-          </article>
+          </article>`}
         </div>`;
     } catch (e) {
       this.sheet = null;

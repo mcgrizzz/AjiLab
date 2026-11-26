@@ -18,6 +18,17 @@ ALTER TABLE recipes ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT '';
 
 -- Folders group recipes on the index (Thanksgiving, Baking). Flat; a recipe
 -- can be in several, or none. Deleting a folder keeps its recipes.
+-- Your figures for a cocktail ingredient (src/store/bar.ts), by its name
+-- lowercased: they win over the built-in table in a drink's numbers.
+CREATE TABLE IF NOT EXISTS bar_ingredients (
+  name_key   TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  abv        DOUBLE PRECISION NOT NULL DEFAULT 0,
+  sugar      DOUBLE PRECISION NOT NULL DEFAULT 0,
+  acid       DOUBLE PRECISION NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS folders (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name       TEXT NOT NULL,

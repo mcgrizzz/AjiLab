@@ -88,9 +88,9 @@ Object.assign(RecipeView, {
             <span class="editor-toolbar-spacer"></span>
             <span class="editor-toolbar-actions">${actions}</span>
           </div>
-          <div id="drink-fields" class="drink-fields" hidden></div>
-          ${this.editorHelpHtml()}
+          ${Drinks.isCocktailText(text) ? '' : this.editorHelpHtml()}
         </div>
+        <section id="drink-form" class="drink-form" aria-label="The spec" hidden></section>
         <div class="editor-split">
           <div class="editor-code">
             <div id="draft-editor" class="editor-surface" aria-label="Cooklang recipe editor"></div>
@@ -389,43 +389,100 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
     </details>`;
   },
 
-  // ── A cocktail's spec fields ──
-  // Method, glass, ice and garnish, above the text: pick from what the maths
-  // knows or type your own. Each writes its line in the frontmatter.
-  async syncDrinkFields(drink) {
-    const box = document.getElementById('drink-fields');
-    if (!box) return;
+  // ── A cocktail's spec form ──
+  // How it's served (method, glass, ice, garnish) and the pour list, as a
+  // form over the text: each change rewrites the Cooklang in place
+  // (Drinks.edit), so the method's own words are kept and either can be used.
+  // It redraws after the preview parses, unless you're in one of its fields.
+  async renderDrinkForm(drink, { force = false } = {}) {
+    const box = document.getElementById('drink-form');
+    const textarea = document.getElementById('draft-text');
+    if (!box || !textarea) return;
     if (!drink) { box.hidden = true; box.innerHTML = ''; return; }
-    const fields = [['method', 'Method', 'methods'], ['glass', 'Glass', 'glasses'], ['ice', 'Ice', 'ices'], ['garnish', 'Garnish', null]];
-    if (!box.innerHTML) {
-      let vocab = Drinks.vocabulary;
-      if (!vocab) {
-        try { vocab = Drinks.vocabulary = await API.get('/cocktail/vocabulary'); } catch { vocab = { methods: [], glasses: [], ices: [] }; }
-      }
-      if (document.getElementById('drink-fields') !== box) return;
-      box.innerHTML = `<span class="drink-fields-label">Drink</span>${fields.map(([key, label, list]) => `
-        <label class="drink-field">
-          <span class="drink-field-name">${label}</span>
-          <input class="field-input" data-drink-field="${key}" ${list ? `list="drink-${key}-list"` : ''} autocomplete="off" spellcheck="false"
-            onchange="RecipeView.setDrinkField('${key}', this.value)"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
-          ${list ? `<datalist id="drink-${key}-list">${(vocab[list] || []).map((v) => `<option value="${escHtml(v)}"></option>`).join('')}</datalist>` : ''}
-        </label>`).join('')}`;
+    if (!force && box.contains(document.activeElement)) return;
+    let vocab = Drinks.vocabulary;
+    if (!vocab) {
+      try { vocab = Drinks.vocabulary = await API.get('/cocktail/vocabulary'); } catch { vocab = { methods: [], glasses: [], ices: [] }; }
+      if (document.getElementById('drink-form') !== box) return;
     }
+    const text = textarea.value;
+    const garnish = new Set((drink.ingredients || []).filter((i) => i.garnish).map((i) => i.name.toLowerCase()));
+    const rows = Drinks.rows(text).map((row, index) => ({ row, index })).filter(({ row }) => !garnish.has(row.name.toLowerCase()));
+    const units = ['oz', 'ml', 'cl', 'dash', 'barspoon', 'drop', 'tsp', 'rinse', 'top', ''];
+    const unitSelect = (value, attrs) => {
+      const list = units.includes(value) ? units : [value, ...units];
+      return `<select class="field-input drink-form-unit" ${attrs} aria-label="Unit">${list.map((u) => `<option value="${escHtml(u)}"${u === value ? ' selected' : ''}>${u === '' ? '—' : escHtml(u)}</option>`).join('')}</select>`;
+    };
+    const serve = [['method', 'Method', 'methods'], ['glass', 'Glass', 'glasses'], ['ice', 'Ice', 'ices'], ['garnish', 'Garnish', null]].map(([key, label, list]) => `
+      <label class="drink-form-field">
+        <span class="drink-form-label">${label}</span>
+        <input class="field-input" data-drink-field="${key}" value="${escHtml(drink[key] || '')}" ${list ? `list="drink-${key}-list"` : ''} autocomplete="off" spellcheck="false"
+          onchange="RecipeView.setDrinkField('${key}', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" />
+        ${list ? `<datalist id="drink-${key}-list">${(vocab[list] || []).map((v) => `<option value="${escHtml(v)}"></option>`).join('')}</datalist>` : ''}
+      </label>`).join('');
+    const rowHtml = ({ row, index }, n) => `
+      <li class="drink-form-row" data-row="${index}">
+        <span class="drink-form-move">
+          <button type="button" class="icon-btn" aria-label="Pour ${escHtml(row.name)} earlier" ${Drinks.edit.canMove(text, index, -1) ? '' : 'disabled'} onclick="RecipeView.drinkRow('move', ${index}, -1)">↑</button>
+          <button type="button" class="icon-btn" aria-label="Pour ${escHtml(row.name)} later" ${Drinks.edit.canMove(text, index, 1) ? '' : 'disabled'} onclick="RecipeView.drinkRow('move', ${index}, 1)">↓</button>
+        </span>
+        <input class="field-input drink-form-qty" value="${escHtml(row.unit === 'top' ? '' : row.qty)}" ${row.unit === 'top' ? 'disabled' : ''} aria-label="Amount of ${escHtml(row.name)}" inputmode="decimal" autocomplete="off"
+          onchange="RecipeView.drinkRow('set', ${index}, { qty: this.value.trim() })" />
+        ${unitSelect(row.unit, `onchange="RecipeView.drinkRow('set', ${index}, { unit: this.value }, true)"`)}
+        <input class="field-input drink-form-name" value="${escHtml(row.name)}" aria-label="Ingredient ${n + 1}" autocomplete="off"
+          onchange="this.value.trim() && RecipeView.drinkRow('set', ${index}, { name: this.value.trim() }, true)" />
+        <input class="field-input drink-form-note" value="${escHtml(row.note || '')}" placeholder="brand, prep" aria-label="Note on ${escHtml(row.name)}" autocomplete="off"
+          onchange="RecipeView.drinkRow('set', ${index}, { note: this.value.trim() || null })" />
+        <button type="button" class="icon-btn drink-form-remove" aria-label="Remove ${escHtml(row.name)}" onclick="RecipeView.drinkRow('remove', ${index})">✕</button>
+      </li>`;
+    box.innerHTML = `
+      <div class="drink-form-serve">${serve}</div>
+      <ol class="drink-form-pour" aria-label="Pour list">${rows.map(rowHtml).join('')}</ol>
+      <form class="drink-form-add" onsubmit="event.preventDefault(); RecipeView.addDrinkRow(this)">
+        <span class="drink-form-move" aria-hidden="true"></span>
+        <input class="field-input drink-form-qty" name="qty" placeholder="¾" inputmode="decimal" autocomplete="off" aria-label="New amount" />
+        ${unitSelect('oz', 'name="unit"')}
+        <input class="field-input drink-form-name" name="name" placeholder="Add an ingredient" autocomplete="off" aria-label="New ingredient" />
+        <input class="field-input drink-form-note" name="note" placeholder="brand, prep" autocomplete="off" aria-label="Its note" />
+        <button type="submit" class="btn btn-sm">Add</button>
+      </form>
+      <p class="drink-form-hint">The method below is the same recipe as text: <code>@name{amount%unit}</code> is an ingredient, and changes here rewrite it.</p>`;
     box.hidden = false;
-    for (const [key] of fields) {
-      const input = box.querySelector(`[data-drink-field="${key}"]`);
-      if (input && document.activeElement !== input) input.value = drink[key] || '';
-    }
+  },
+
+  // Apply a Drinks.edit change to the text; the editor and preview follow.
+  applyDrinkText(next, redraw) {
+    const textarea = document.getElementById('draft-text');
+    if (!textarea || next === textarea.value) return;
+    textarea.value = next;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    if (redraw && this.draftPreviewState?.drink) this.renderDrinkForm(this.draftPreviewState.drink, { force: true });
+  },
+
+  drinkRow(action, index, arg, redraw = false) {
+    const textarea = document.getElementById('draft-text');
+    if (!textarea) return;
+    const next = action === 'set' ? Drinks.edit.set(textarea.value, index, arg)
+      : action === 'move' ? Drinks.edit.move(textarea.value, index, arg)
+        : Drinks.edit.remove(textarea.value, index);
+    this.applyDrinkText(next, redraw || action !== 'set');
+  },
+
+  addDrinkRow(form) {
+    const textarea = document.getElementById('draft-text');
+    const name = form.elements.name.value.trim();
+    if (!textarea || !name) { form.elements.name.focus(); return; }
+    const next = Drinks.edit.add(textarea.value, {
+      name, qty: form.elements.qty.value.trim(), unit: form.elements.unit.value, note: form.elements.note.value.trim() || null,
+    }, this.draftPreviewState?.drink?.method_key || null);
+    this.applyDrinkText(next, true);
+    setTimeout(() => document.querySelector('.drink-form-add [name="qty"]')?.focus(), 0);
   },
 
   setDrinkField(key, value) {
     const textarea = document.getElementById('draft-text');
     if (!textarea) return;
-    const next = setMetadataLine(textarea.value, key, value);
-    if (next === textarea.value) return;
-    textarea.value = next;
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    this.applyDrinkText(setMetadataLine(textarea.value, key, value), false);
   },
 
   rememberEditorHelp(open) {
@@ -677,7 +734,7 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
       }
       this.draftQuantityTokens = preview.editable_tokens || [];
       this.draftPreviewState = preview;
-      this.syncDrinkFields(preview.drink);
+      this.renderDrinkForm(preview.drink);
       this.ingredientSummaryMode = resolveIngredientSummaryMode(preview, this.ingredientSummaryMode);
       if (!this.draftQuantityTokens.some((token) => token.id === this.selectedDraftTokenId)) {
         this.selectedDraftTokenId = null;
@@ -695,7 +752,21 @@ Bake in a #oven{} at 180°C for ~{25%minutes}.">${escHtml(text)}</textarea>
       const notes = normalizeNotes(meta.notes || meta.Notes || '');
       const servings = meta.servings || meta.Servings || meta.yield || '';
       let html = '';
-      html += Drinks.specLineHtml(preview.drink);
+      if (preview.drink) {
+        // A cocktail previews as its sheet; figures given here re-preview.
+        Drinks.setOnFiguresSaved(() => this.updatePreview());
+        box.innerHTML = Drinks.sheetHtml(preview, {
+          scale: 1,
+          unitView: { overrides: {}, drink: Units.drinkUnit() },
+          editable: true,
+          steps: { temperatureUnit: this.temperatureUnit },
+          notesHtml: notes ? `<div class="drink-notes"><div class="drink-notes-text">${formatMultilineText(notes)}</div></div>` : '',
+        });
+        box.insertAdjacentHTML('beforeend', '<div class="draft-quantity-popover" id="draft-quantity-panel" hidden></div>');
+        this.renderDraftQuantityPanel();
+        this.renderTitleNotice(preview);
+        return;
+      }
       html += CL.renderMetrics(preview.metrics);
       if (notes) html += `<div class="notes-box" style="margin-bottom:12px">${formatMultilineText(notes)}</div>`;
       if (servings) html += `<p class="text-muted" style="font-size:0.85rem;margin-bottom:12px">Serves ${escHtml(servings)}</p>`;
