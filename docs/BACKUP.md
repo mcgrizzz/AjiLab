@@ -23,7 +23,7 @@ BACKUP_RETENTION_DAYS=90
 
 ## Cloud / off-site backup
 
-The `ajilab-cloud-backup` service copies the dumps somewhere else with [rclone](https://rclone.org/) (Google Drive, S3, Cloudflare R2, Backblaze B2, SFTP, …). It idles until it's set up. Once it is, every hour it:
+The `ajilab-cloud-backup` service copies the dumps somewhere else with [rclone](https://rclone.org/) (Google Drive, S3, Cloudflare R2, Backblaze B2, SFTP, …). It's off by default: turn it on with `COMPOSE_PROFILES=offsite` in `.env` (leave it off on a box that copies backups off-site some other way, such as one shared service for every app). Once it's set up, every hour it:
 
 - mirrors the last 30 days to `<remote>/daily` (a dump deleted here is deleted there too; on Google Drive it goes to the trash first)
 - keeps the first dump of each month in `<remote>/monthly`, which is never pruned
@@ -49,7 +49,7 @@ The second line of `drive-token.txt` is base64 JSON whose `token` field is the t
 mkdir -p rclone
 RCLONE_CONFIG=rclone/rclone.conf rclone config create gdrive drive scope=drive.file \
   client_id=<id> client_secret=<secret> token='<token JSON>' --non-interactive
-echo 'RCLONE_REMOTE=gdrive:home-server-backups/ajilab' >> .env
+printf 'COMPOSE_PROFILES=offsite\nRCLONE_REMOTE=gdrive:home-server-backups/ajilab\n' >> .env
 docker compose up -d ajilab-cloud-backup
 docker compose logs -f ajilab-cloud-backup
 ```
@@ -58,7 +58,7 @@ Another service backing up to the same Drive can reuse this `rclone.conf` with i
 
 ### Other providers
 
-Run `rclone config` to make a remote, put the config at `./rclone/rclone.conf`, set `RCLONE_REMOTE` in `.env` (for example `r2:my-bucket/ajilab`), and run `docker compose up -d ajilab-cloud-backup`.
+Run `rclone config` to make a remote, put the config at `./rclone/rclone.conf`, set `COMPOSE_PROFILES=offsite` and `RCLONE_REMOTE` in `.env` (for example `r2:my-bucket/ajilab`), and run `docker compose up -d ajilab-cloud-backup`.
 
 ---
 

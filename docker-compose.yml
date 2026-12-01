@@ -99,12 +99,14 @@ services:
   # Off-site copies of the dumps, via rclone (Google Drive, S3, R2, B2, SFTP, ...).
   # Hourly: mirrors the last 30 days to <remote>/daily (deleted there when they
   # expire here) and keeps the first dump of each month in <remote>/monthly,
-  # which is never pruned. Idles until set up: RCLONE_REMOTE in .env and
-  # ./rclone/rclone.conf (a folder, so rclone can save refreshed tokens).
-  # See docs/BACKUP.md.
+  # which is never pruned. Off unless asked for (COMPOSE_PROFILES=offsite in
+  # .env, or a box that copies backups off-site some other way leaves it off);
+  # then needs RCLONE_REMOTE in .env and ./rclone/rclone.conf (a folder, so
+  # rclone can save refreshed tokens). See docs/BACKUP.md.
   # ---------------------------------------------------------------------------
   ajilab-cloud-backup:
     image: rclone/rclone:1.76.0
+    profiles: [offsite]
     restart: unless-stopped
     depends_on:
       - ajilab-backup
