@@ -30,23 +30,31 @@ The `ajilab-cloud-backup` service copies the dumps somewhere else with [rclone](
 
 ### Google Drive
 
-Sign in once on any machine with a browser and rclone installed. The `drive.file` scope lets rclone see only the files it creates, not the rest of the Drive:
+rclone's shared Google client is being retired, so make your own (free, once):
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
+2. In **Google Auth Platform**: audience **External**; add the scope `https://www.googleapis.com/auth/drive.file`; on **Branding**, an app name, support email, home page and privacy policy URL on a domain you own (also listed under authorized domains). Then **Audience → Publish app**. Leave it in Testing and Google expires the sign-in after 7 days. With only `drive.file` and no logo, publishing needs no review.
+3. **Clients → Create client → Desktop app**, and note the client ID and secret.
+
+Sign in once on any machine with a browser and rclone installed. `drive.file` lets rclone see only the files and folders it created (so let rclone create the folders; one made by hand in Drive is invisible to it, and you'd get a second folder with the same name):
 
 ```bash
-rclone authorize drive eyJzY29wZSI6ImRyaXZlLmZpbGUifQ > drive-token.json   # base64 of {"scope":"drive.file"}
+BLOB=$(printf '{"client_id":"<id>","client_secret":"<secret>","scope":"drive.file"}' | base64 -w0 | tr '+/' '-_' | tr -d '=')
+rclone authorize drive "$BLOB" > drive-token.txt
 ```
 
-Then build the config from the token, next to `docker-compose.yml` on the server:
+The second line of `drive-token.txt` is base64 JSON whose `token` field is the token. On the server, next to `docker-compose.yml` (the `rclone/` folder may be owned by root if the container has already started):
 
 ```bash
 mkdir -p rclone
-RCLONE_CONFIG=rclone/rclone.conf rclone config create gdrive drive scope=drive.file token="$(cat drive-token.json)" --non-interactive
-echo 'RCLONE_REMOTE=gdrive:AjiLab backups' >> .env
+RCLONE_CONFIG=rclone/rclone.conf rclone config create gdrive drive scope=drive.file \
+  client_id=<id> client_secret=<secret> token='<token JSON>' --non-interactive
+echo 'RCLONE_REMOTE=gdrive:home-server-backups/ajilab' >> .env
 docker compose up -d ajilab-cloud-backup
 docker compose logs -f ajilab-cloud-backup
 ```
 
-`rclone/` is a folder, not a single file, so rclone can save refreshed tokens; it's ignored by git and Docker. Delete `drive-token.json` afterwards.
+Another service backing up to the same Drive can reuse this `rclone.conf` with its own subfolder (`gdrive:home-server-backups/<name>`). `rclone/` is a folder, not a single file, so rclone can save refreshed tokens; it's ignored by git and Docker. Delete `drive-token.txt` afterwards.
 
 ### Other providers
 
