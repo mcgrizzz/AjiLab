@@ -261,7 +261,7 @@ All data lives in a single Postgres database on your server:
 
 Recipe data and images are stored on your server. The web interface loads fonts from Google Fonts.
 
-With the supplied Compose setup, backups run when the backup service starts and then daily at 02:00 in the container's timezone. Dumps are written to `./backups/`, with a default 30-day retention period. For off-site backups, configure the optional rclone sidecar in `docker-compose.yml`.
+With the supplied Compose setup, backups run when the backup service starts and then daily at 02:00 in the container's timezone. Dumps are written to `./backups/`, with a default 30-day retention period. For off-site copies (Google Drive and others), set up the `ajilab-cloud-backup` service; see docs/BACKUP.md.
 
 See [docs/BACKUP.md](docs/BACKUP.md) for restore instructions.
 

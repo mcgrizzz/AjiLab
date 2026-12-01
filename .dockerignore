@@ -3,3 +3,4 @@ backups
 .git
 .claude
 *.log
+rclone

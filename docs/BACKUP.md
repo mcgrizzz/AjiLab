@@ -23,23 +23,34 @@ BACKUP_RETENTION_DAYS=90
 
 ## Cloud / off-site backup
 
-Uncomment the `cloud-backup` service in `docker-compose.yml` to sync `./backups/` to any cloud provider via [rclone](https://rclone.org/): S3, Cloudflare R2, Backblaze B2, GCS, SFTP, Dropbox, …
+The `ajilab-cloud-backup` service copies the dumps somewhere else with [rclone](https://rclone.org/) (Google Drive, S3, Cloudflare R2, Backblaze B2, SFTP, …). It idles until it's set up. Once it is, every hour it:
+
+- mirrors the last 30 days to `<remote>/daily` (a dump deleted here is deleted there too; on Google Drive it goes to the trash first)
+- keeps the first dump of each month in `<remote>/monthly`, which is never pruned
+
+### Google Drive
+
+Sign in once on any machine with a browser and rclone installed. The `drive.file` scope lets rclone see only the files it creates, not the rest of the Drive:
 
 ```bash
-# 1. Configure a remote once
-rclone config
-
-# 2. Copy config into the repo
-cp ~/.config/rclone/rclone.conf ./rclone.conf
-
-# 3. Set destination in .env
-echo 'RCLONE_REMOTE=r2:my-bucket/ajilab' >> .env
-
-# 4. Uncomment the cloud-backup block in docker-compose.yml, then:
-docker compose up -d
+rclone authorize drive eyJzY29wZSI6ImRyaXZlLmZpbGUifQ > drive-token.json   # base64 of {"scope":"drive.file"}
 ```
 
-The sidecar resyncs hourly.
+Then build the config from the token, next to `docker-compose.yml` on the server:
+
+```bash
+mkdir -p rclone
+RCLONE_CONFIG=rclone/rclone.conf rclone config create gdrive drive scope=drive.file token="$(cat drive-token.json)" --non-interactive
+echo 'RCLONE_REMOTE=gdrive:AjiLab backups' >> .env
+docker compose up -d ajilab-cloud-backup
+docker compose logs -f ajilab-cloud-backup
+```
+
+`rclone/` is a folder, not a single file, so rclone can save refreshed tokens; it's ignored by git and Docker. Delete `drive-token.json` afterwards.
+
+### Other providers
+
+Run `rclone config` to make a remote, put the config at `./rclone/rclone.conf`, set `RCLONE_REMOTE` in `.env` (for example `r2:my-bucket/ajilab`), and run `docker compose up -d ajilab-cloud-backup`.
 
 ---
 

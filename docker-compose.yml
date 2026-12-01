@@ -96,33 +96,46 @@ services:
       '
 
   # ---------------------------------------------------------------------------
-  # Optional: off-site backup. Syncs ./backups to any cloud provider via rclone
-  # (S3, Cloudflare R2, Backblaze B2, GCS, SFTP, Dropbox, …).
-  #
-  # To enable:
-  #   1. Configure rclone locally: `rclone config` → creates ~/.config/rclone/rclone.conf
-  #   2. Copy it to ./rclone.conf in this directory
-  #   3. Set RCLONE_REMOTE in .env (e.g. "r2:my-bucket/ajilab")
-  #   4. Uncomment the block below and run: docker compose up -d
+  # Off-site copies of the dumps, via rclone (Google Drive, S3, R2, B2, SFTP, ...).
+  # Hourly: mirrors the last 30 days to <remote>/daily (deleted there when they
+  # expire here) and keeps the first dump of each month in <remote>/monthly,
+  # which is never pruned. Idles until set up: RCLONE_REMOTE in .env and
+  # ./rclone/rclone.conf (a folder, so rclone can save refreshed tokens).
+  # See docs/BACKUP.md.
   # ---------------------------------------------------------------------------
-  # ajilab-cloud-backup:
-  #   image: rclone/rclone:latest
-  #   restart: unless-stopped
-  #   depends_on:
-  #     - ajilab-backup
-  #   volumes:
-  #     - ./backups:/backups:ro
-  #     - ./rclone.conf:/config/rclone/rclone.conf:ro
-  #   environment:
-  #     RCLONE_REMOTE: "${RCLONE_REMOTE}"
-  #   entrypoint: >
-  #     /bin/sh -c '
-  #       while true; do
-  #         echo "[cloud-backup] syncing /backups -> $$RCLONE_REMOTE"
-  #         rclone sync /backups "$$RCLONE_REMOTE" --include "*.dump" || echo "[cloud-backup] failed"
-  #         sleep 3600
-  #       done
-  #     '
+  ajilab-cloud-backup:
+    image: rclone/rclone:1.76.0
+    restart: unless-stopped
+    depends_on:
+      - ajilab-backup
+    volumes:
+      - ./backups:/backups:ro
+      - ./rclone:/config/rclone
+    environment:
+      RCLONE_REMOTE: "${RCLONE_REMOTE:-}"
+    entrypoint: >
+      /bin/sh -c '
+        if [ -z "$$RCLONE_REMOTE" ] || [ ! -s /config/rclone/rclone.conf ]; then
+          echo "[offsite] not set up: needs RCLONE_REMOTE and rclone/rclone.conf (docs/BACKUP.md)"
+          while true; do sleep 86400; done
+        fi
+        while true; do
+          echo "[offsite] mirroring the last 30 days to $$RCLONE_REMOTE/daily"
+          rclone sync /backups "$$RCLONE_REMOTE/daily" --include "ajilab-*.dump" || echo "[offsite] daily mirror failed" >&2
+          if have=$$(rclone lsf "$$RCLONE_REMOTE/monthly" 2>/dev/null || [ $$? -eq 3 ]); then
+            for m in $$(ls /backups | sed -n "s/^ajilab-\([0-9]\{6\}\)[0-9][0-9]-.*\.dump$$/\1/p" | sort -u); do
+              echo "$$have" | grep -q "^ajilab-$$m" && continue
+              first=$$(ls /backups | grep "^ajilab-$$m.*\.dump$$" | sort | head -1)
+              echo "[offsite] keeping $$first for its month"
+              rclone copyto "/backups/$$first" "$$RCLONE_REMOTE/monthly/$$first" || echo "[offsite] monthly copy failed" >&2
+            done
+          else
+            echo "[offsite] could not list $$RCLONE_REMOTE/monthly" >&2
+          fi
+          echo "[offsite] done; next run in an hour"
+          sleep 3600
+        done
+      '
 
 volumes:
   node_modules:
