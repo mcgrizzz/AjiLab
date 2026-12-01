@@ -4,4 +4,5 @@ backups/
 *.log
 data-backup/
 backup2/
+.env
 rclone/
